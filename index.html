@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d2a66">
+<meta name="description" content="Ride, play and follow a story around a 3D model of the MNIT Jaipur campus, under the same sky and weather as Jaipur right now. An unofficial student project.">
+<meta property="og:title" content="MNIT Ride">
+<meta property="og:description" content="The MNIT Jaipur campus in 3D, under the same sky and weather as Jaipur right now. An unofficial student project.">
+<title>MNIT Ride</title>
+<meta name="claude:search" content="A 3D browser game: ride a bicycle or walk anywhere around a model of the MNIT Jaipur campus, with live Jaipur time, sun, moon and weather. Has three stories about friends on campus, eight playable games (cricket with a choice of balls, penalties, goalkeeping, volleyball, kabaddi, a sprint, tennis, basketball), a cycle race, a photo walk, a parcel run, cars on campus, public cycle stands, points, a searchable campus map, route guidance, students playing in the evening, delivery riders at night, guards, dogs and phone controls. Campus tour, cycling simulator, virtual campus.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d2a66'/%3E%3Cg fill='none' stroke='%23f6c928' stroke-width='2.4'%3E%3Ccircle cx='10' cy='20' r='5'/%3E%3Ccircle cx='22' cy='20' r='5'/%3E%3Cpath d='M10 20l4-8h6l2 8M14 12l3 8h-7'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the campus"></canvas>
+<main id="title">
+  <section class="panel">
+    <header><h1><span lang="hi">एमएनआईटी</span> MNIT Ride</h1></header>
+    <div class="now">
+      <p id="lclock" class="clock">&nbsp;</p>
+      <p id="ldate" class="date"></p>
+      <p id="lwx" class="wx"></p>
+    </div>
+    <div class="pick">
+      <div class="ph"><p id="fromt">Pick where to start</p><div id="who" role="radiogroup" aria-label="Who you play as"></div></div>
+      <div class="pm"><canvas id="pmap" aria-hidden="true"></canvas><div id="spots" role="radiogroup" aria-labelledby="fromt"></div></div>
+    </div>
+    <div class="go">
+      <div id="load"><span id="loadt">Loading the campus</span><progress id="loadb" max="1" value="0"></progress></div>
+      <button id="start" class="big" hidden>Ride</button><button id="tale" aria-label="Stories, games and jobs" hidden>Stories</button>
+      <p class="links"><button data-open="help">Controls</button><button data-open="credits">Credits</button></p>
+    </div>
+    <p class="fine">An unofficial student project. Not affiliated with MNIT Jaipur.</p>
+  </section>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="scene"><p id="shot"></p><svg id="arc" viewBox="0 0 400 130" role="img" aria-label="Path of the sun today"></svg></div>
+</main>
+<div id="hud" hidden>
+  <div class="sign"><span id="wherehi" lang="hi"></span><strong id="where"></strong></div>
+  <div id="guide" hidden><i id="garrow" aria-hidden="true"></i><span id="gtext"></span><button id="gstop">Stop</button></div>
+  <nav class="rail" aria-label="Tools">
+    <button id="bplay" aria-label="Play: story, games and jobs"><svg viewBox="0 0 24 24"><circle cx="9.5" cy="9.5" r="6"/><path d="M5.2 13.7 3 21M13.8 5.3c-1 3.5-4.3 6.8-8 7.7M13.7 13.8 11 17"/><circle cx="17.8" cy="17.5" r="3"/></svg><span>Play</span></button>
+    <button id="bmap" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7z M9 4v13 M15 7v13"/></svg><span>Map</span></button>
+    <button id="bpark" aria-label="Park the cycle and walk"><svg viewBox="0 0 24 24"><circle cx="6" cy="15.5" r="3.8"/><circle cx="18" cy="15.5" r="3.8"/><path d="M6 15.5 9.4 8.5h6l2.6 7M9.4 8.5l3 7H6M8 8.5h2.8M15.4 8.5l-.8-2.7H17"/></svg><span id="parkt">Park</span></button>
+    <button id="bsky" aria-label="Time and weather"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.4"/><path d="M9 2.2v1.6M2.2 9h1.6M4.2 4.2l1.1 1.1M13.8 4.2l-1.1 1.1M8.5 20h9a3.7 3.7 0 0 0 .3-7.4A5 5 0 0 0 8.3 14 3 3 0 0 0 8.5 20z"/></svg><span>Sky</span></button>
+    <button id="bcam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7.5h12.5v9H3z M15.5 11l5.5-3v8l-5.5-3z"/></svg><span>View</span></button>
+    <button id="bmenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+  </nav>
+  <div class="dash">
+    <canvas id="mini" width="320" height="320" role="button" tabindex="0" aria-label="Open the map"></canvas>
+    <button class="sky" id="skyb"><strong id="hclock"></strong><span id="hwx"></span></button>
+  </div>
+  <div id="pts" aria-label="Points"><b id="ptn">0</b><span>points</span></div>
+  <div id="task" role="status" hidden><p id="tk1"></p><p id="tk2"></p><b id="tkt" hidden></b></div>
+  <p id="sub" role="status" hidden><b></b><span></span></p>
+  <button id="act" hidden><kbd id="ak">E</kbd><span id="at"></span></button>
+  <div id="game" hidden><div class="gtop"><span id="gt"></span><div id="gs"></div></div><p id="gm" role="status"></p><div id="gp" hidden><i id="gpz"></i><i id="gpv"></i><b id="gpn"></b></div><p id="gh"></p><button id="gq">Leave game</button></div>
+  <div id="gc" aria-label="Game controls"><div class="gpad"><button id="gu"><kbd>W</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><span></span></button><button id="gl"><kbd>A</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11.5 5.5 5 12l6.5 6.5"/></svg><span></span></button><button id="gd"><kbd>S</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg><span></span></button><button id="gr"><kbd>D</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12.5 5.5 19 12l-6.5 6.5"/></svg><span></span></button></div><div class="gact"><button id="gb"><kbd>E</kbd><span></span></button><button id="ga"><kbd>Space</kbd><span></span></button></div></div>
+  <div id="cam" hidden><p id="ctx"></p><div class="phn"><div id="cfr"><i></i></div></div><div id="cpic" hidden></div></div>
+  <p id="cnt" aria-hidden="true" hidden></p>
+  <div id="ban" hidden><span id="ba"></span><strong id="bb"></strong></div>
+  <div id="call" hidden><i></i><span id="cav"></span><strong id="cnm"></strong><em id="cst"></em><button id="cok">Answer</button></div>
+  <div id="talk" hidden><p id="tl"></p><p id="tn"></p><p id="tt" role="status"></p><div id="to"></div><button id="tx">Next</button></div>
+  <div id="res" role="dialog" aria-labelledby="rt" hidden><div><h2 id="rt"></h2><p id="rp"></p><p id="rx"></p><ul id="ri" hidden></ul><div id="ro" hidden></div><div id="rg" hidden></div><div id="rb"></div></div></div>
+  <aside id="card" hidden><p id="cc"></p><h2 id="cn"></h2><p id="cf"></p><div class="cr"><a id="cs" target="_blank" rel="noopener">Source</a><button id="cx">Close</button></div></aside>
+  <div id="coach" hidden></div>
+  <p id="toast" role="status" hidden></p>
+  <div id="touch" hidden><div id="stick"><i></i><span class="su"></span><span class="sl"></span><span class="sr"></span><span class="sd"></span></div><div class="pads"><button id="tj">Hop</button><button id="tb">Bell</button><button id="tf">Park</button><button id="tk">Brake</button><button id="ts">Sprint</button><button id="tp" class="p">Pedal</button></div></div>
+</div>
+<dialog id="mapd" aria-label="Campus map"><div class="mb"><div class="ml"><div class="mh"><h1>Campus map</h1><button data-close>Close</button></div><p id="found"></p><input id="q" type="search" placeholder="Find a place" aria-label="Find a place"><div id="kinds"></div><ul id="list"></ul></div><div class="mc"><canvas id="full"></canvas><div class="zm"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="gps">My location</button></div><div id="sel" hidden><strong id="seln"></strong><span id="selc"></span><div><button id="sg" class="big">Guide me</button><button id="st">Go there now</button></div></div></div></div></dialog>
+<dialog id="playd" aria-label="Play"><div class="plt"><h1>Play</h1><div id="plwho" role="group" aria-label="Who you play as"></div></div><div id="plbk"></div><h2>Games and jobs</h2><ul id="plgm"></ul><p class="pln">Walk up to a court, or to a friend, and the same choices appear there. Pick up a cycle at any blue stand.</p><div class="row"><button class="big" data-close>Back to the ride</button><button id="plquit" hidden>Leave this chapter</button></div></dialog>
+<dialog id="skyd" aria-label="Time and weather"><h1>Jaipur sky</h1><p id="skyn"></p><div id="skyo"></div><dl id="skyl"></dl><div class="row"><button class="big" data-close>Back to the ride</button></div></dialog>
+<dialog id="menud" aria-label="Menu"><h1>Paused</h1><div id="opts"></div><p id="fpsn"></p><div class="row"><button class="big" data-close>Keep riding</button><button id="reset">Back to the start</button><button data-open="help">Controls</button><button data-open="credits">Credits</button></div></dialog>
+<dialog id="helpd" aria-label="Controls"><h1>Controls</h1><div id="helpc"></div><div class="row"><button class="big" data-close>Got it</button></div></dialog>
+<dialog id="creditsd" aria-label="Credits"><h1>Credits</h1><div id="credc"></div><div class="row"><button class="big" data-close>Close</button></div></dialog>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#0d2a66;color:#fff">MNIT Ride needs JavaScript.</p></noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
