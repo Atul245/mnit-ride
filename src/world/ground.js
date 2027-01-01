@@ -1,13 +1,14 @@
 // Terrain, blended soil and grass, roads, pavements, kerbs and lane markings.
 import * as THREE from 'three';
 import { U, tex, Geo, pts, groundHeight, quality, hex } from './shared.js';
+import { surface, bevel, shiny } from './surface.js';
 
 const AO = `
   uniform sampler2D aoMap2,nzMap; uniform vec4 wBounds; uniform float uWet,uRain,uTm; varying vec3 vW; float gPud;
   float groundAO(){ return texture2D(aoMap2,(vW.xz-wBounds.xy)*wBounds.zw).r; }
   float gh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   vec2 ripple(vec2 p){ vec2 o=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?2.6:3.7)+float(k)*7.3, i=floor(q), f=fract(q)-.5; float r=gh(i+float(k)*31.), t=fract(uTm*(1.1+r*.5)+r*9.); vec2 c=f-(vec2(r,gh(i+9.))-.5)*.5; float d=length(c); o+=c/max(d,.02)*sin((d-t*.5)*46.)*smoothstep(.07,.0,abs(d-t*.5))*(1.-t); } return o; }`;
-let nz; const noiseTex = () => (nz ||= tex('plaster', { srgb: false }));
+let nz; export const noiseTex = () => (nz ||= tex('plaster', { srgb: false }));
 let uid = 0;
 export function flatGround(mat, extra, soft = false) { // adds baked contact shade and world position to a flat material
   const key = `flat${++uid}`; mat.customProgramCacheKey = () => key; // each variant needs its own compiled shader
@@ -19,7 +20,7 @@ export function flatGround(mat, extra, soft = false) { // adds baked contact sha
     // rain: darker, shinier surfaces, standing water in the low patches, rings where drops land
     s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { float q=texture2D(nzMap,vW.xz*.021).r*.6+texture2D(nzMap,vW.zx*.093+.3).r*.4; gPud=${soft ? '.0' : 'smoothstep(.945,.985,q+uWet*.045)*uWet'}; diffuseColor.rgb*=mix(1.,${soft ? '.72' : '.56'},uWet); roughnessFactor=mix(roughnessFactor,${soft ? '.78' : 'mix(.42,.05,gPud)'},uWet); }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=mix(1.,.42,uWet*(1.-gPud*.5));').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(uWet>.01){ vec2 rp=uRain>.01?ripple(vW.xz)*min(uRain*6.,1.)*.22*smoothstep(26.,8.,length(vViewPosition)):vec2(0.); vec3 up=normalize((viewMatrix*vec4(rp.x,1.,rp.y,0.)).xyz); normal=normalize(mix(normal,up,max(gPud,uWet*.35))); }');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=mix(1.,.3,uWet*(1.-gPud*.6));').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(uWet>.01){ vec2 rp=uRain>.01?ripple(vW.xz)*min(uRain*6.,1.)*.22*smoothstep(26.,8.,length(vViewPosition)):vec2(0.); vec3 up=normalize((viewMatrix*vec4(rp.x,1.,rp.y,0.)).xyz); normal=normalize(mix(normal,up,max(gPud,uWet*.35))); }');
   };
   return mat;
 }
@@ -124,17 +125,19 @@ export function buildGround(scene, w) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D splat;').replace('#include <map_fragment>', `#include <map_fragment>
       { float q=texture2D(map,vW.xz*.011).g, q2=texture2D(map,vW.zx*.043+.4).g; diffuseColor.rgb*=1.55+1.5*q+1.6*(q2-.09); vec2 pc=floor(vW.xz/vec2(23.,17.)); float ph=gh(pc); vec2 pf=fract(vW.xz/vec2(23.,17.)); float patch_=step(.86,ph)*step(.2,pf.x)*step(pf.x,.62)*step(.3,pf.y)*step(pf.y,.7); diffuseColor.rgb*=1.-.10*patch_; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.33,.25),smoothstep(.11,.17,q2)*.10); diffuseColor.rgb*=vec3(1.44,1.36,1.26); ${DUST} }`);
   });
+  surface(asph, 'asphalt', { gap: 0.6 });
   split(w.road, 0.03, 6).forEach((q) => mk(q, asph, 1));
   const pav = flatGround(new THREE.MeshStandardMaterial({ map: tex('paver'), normalMap: tex('paver_n', { srgb: false }), roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), (s) => { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D splat;').replace('#include <map_fragment>', `#include <map_fragment>\n { diffuseColor.rgb*=vec3(1.16,1.10,1.02); ${DUST} }`); });
+  surface(pav, 'paver');
   split(w.pav, 0.07, 1.7).forEach((q) => mk(q, pav, 1));
   const pg = new Geo(false), cg = new Geo(), ag = new Geo(false), tg = new Geo(false), bg = new Geo(false);
   w.area.forEach((r) => { if (r[0] === 'paved' || r[0] === 'plaza') triangulate(pg, [r.slice(1)], 0.028, 1.7); if (r[0] === 'court') triangulate(cg, [r.slice(1)], 0.028, 4, hex(0xa3483a)); if (r[0] === 'concrete') triangulate(cg, [r.slice(1)], 0.026, 4, hex(0xb3afa4)); if (r[0] === 'slate') triangulate(cg, [r.slice(1)], 0.028, 4, hex(0x4b5266)); if (r[0] === 'apron') triangulate(ag, [r.slice(1)], 0.024, 3.4); if (r[0] === 'tile') triangulate(tg, [r.slice(1)], 0.05, 2.4); if (r[0] === 'slab') triangulate(bg, [r.slice(1)], 0.034, 6); });
   mk(pg.build(), pav, 1);
-  mk(ag.build(), flatGround(new THREE.MeshStandardMaterial({ map: tex('sandstone'), normalMap: tex('sandstone_n', { srgb: false }), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.41,.33),.55);'); }), 1);
-  mk(tg.build(), flatGround(new THREE.MeshStandardMaterial({ map: tex('tile'), roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 1);
-  mk(bg.build(), flatGround(new THREE.MeshStandardMaterial({ map: tex('slab'), roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 1);
+  mk(ag.build(), surface(flatGround(new THREE.MeshStandardMaterial({ map: tex('sandstone'), normalMap: tex('sandstone_n', { srgb: false }), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.41,.33),.55);'); }), 'sandstone'), 1);
+  mk(tg.build(), shiny(surface(flatGround(new THREE.MeshStandardMaterial({ map: tex('tile'), roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 'tile', { bump: 0.7 })), 1);
+  mk(bg.build(), surface(flatGround(new THREE.MeshStandardMaterial({ map: tex('slab'), roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 'slab', { bump: 0.8 }), 1);
   const soft = flatGround(new THREE.MeshStandardMaterial({ map: tex('plaster'), vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  mk(cg.build(), soft, 1);
+  surface(soft, 'plaster'); mk(cg.build(), soft, 1);
 
   // --- kerbs: black and white on campus, grey on city roads ---
   const kg = new Geo();
@@ -143,9 +146,9 @@ export function buildGround(scene, w) {
     for (let i = 1; i < L.length; i++) {
       const [ax, az] = L[i - 1], [bx, bz] = L[i], len = Math.hypot(bx - ax, bz - az); if (len < 0.02) continue;
       const tx = (bx - ax) / len, tz = (bz - az) / len, h = 0.16, r = 0.09, nx = -tz * r, nz = tx * r, x0 = ax - tx * 0.03, z0 = az - tz * 0.03, x1 = bx + tx * 0.03, z1 = bz + tz * 0.03, uv = [d, 0, d + len, 1];
-      kg.quad([x0 + nx, h, z0 + nz], [x1 + nx, h, z1 + nz], [x1 - nx, h, z1 - nz], [x0 - nx, h, z0 - nz], [0, 1, 0], uv, c);
-      kg.quad([x0 + nx, -0.02, z0 + nz], [x1 + nx, -0.02, z1 + nz], [x1 + nx, h, z1 + nz], [x0 + nx, h, z0 + nz], [-tz, 0, tx], uv, c);
-      kg.quad([x1 - nx, -0.02, z1 - nz], [x0 - nx, -0.02, z0 - nz], [x0 - nx, h, z0 - nz], [x1 - nx, h, z1 - nz], [tz, 0, -tx], [d + len, 0, d, 1], c);
+      kg.quad([x0 + nx, h, z0 + nz], [x1 + nx, h, z1 + nz], [x1 - nx, h, z1 - nz], [x0 - nx, h, z0 - nz], [0, 1, 0], uv, c); kg.edge([0, 0, 0, 0], [r, r, -r, -r], 100, r);
+      kg.quad([x0 + nx, -0.02, z0 + nz], [x1 + nx, -0.02, z1 + nz], [x1 + nx, h, z1 + nz], [x0 + nx, h, z0 + nz], [-tz, 0, tx], uv, c); kg.edge([0, 0, 0, 0], [0.82, 0.82, 1, 1], 100, 1);
+      kg.quad([x1 - nx, -0.02, z1 - nz], [x0 - nx, -0.02, z0 - nz], [x0 - nx, h, z0 - nz], [x1 - nx, h, z1 - nz], [tz, 0, -tx], [d + len, 0, d, 1], c); kg.edge([0, 0, 0, 0], [0.82, 0.82, 1, 1], 100, 1);
       d += len;
     }
   });
@@ -157,7 +160,7 @@ export function buildGround(scene, w) {
       .replace('#include <color_fragment>', `float seg=vK.x/.95, id=floor(seg), jn=smoothstep(.0,.03,fract(seg))*smoothstep(1.,.97,fract(seg));
         vec3 kc=mod(id,2.)<1.?vec3(.028,.029,.031):vec3(.78,.77,.73); kc=mix(vec3(.30,.29,.27),kc,vColor.r); kc*=.78+.32*kh(id); kc*=mix(.6,1.,jn); diffuseColor.rgb*=kc;`);
   };
-  kerbM.defines = { USE_UV: '' };
+  kerbM.defines = { ...kerbM.defines, USE_UV: '' }; bevel(kerbM, 0.034);
   kg.split(260).forEach((q) => mk(q, kerbM, 0));
 
   // --- lane paint, crossings and speed humps ---

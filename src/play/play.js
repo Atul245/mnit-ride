@@ -246,6 +246,11 @@ export class Play {
   view(cam) { if (this.shoot) { this.camView(cam); return; } if (this.orbit) { const o = this.orbit; o.t += 1 / 60; const a = o.s[2] + 0.4 + o.t * 0.12, x = o.s[0] + Math.sin(a) * 8, z = o.s[1] + Math.cos(a) * 8; cam.position.set(x, 2.1, z); cam.up.set(0, 1, 0); cam.lookAt(o.s[0] - Math.sin(a) * 3, 5.0, o.s[1] - Math.cos(a) * 3); if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); } } else this.camera_(cam); }
   get busy() { return !!(this.run || this.ctl || this.shoot || this.talk || this.orbit || !$('res').hidden); }
   get locked() { const R = this.run; return !!(this.ctl || this.shoot || this.talk || this.orbit || (R && (R.left > 0 || R.st?.race))); } // no jumping about while a clock runs
+  // What the picture should keep sharp, and how far either side of it. Null while riding: then everything is sharp.
+  focusAt(cam) {
+    const c = cam.position, P = this.player, D = (x, y, z) => Math.hypot(c.x - x, c.y - y, c.z - z); if (this.shoot) { const t = this.shoot.t; return { d: D(t.x, t.y, t.z), w: Math.max(t.s * 1.6, D(t.x, t.y, t.z) * 0.5), k: 0.7 }; } if (this.orbit) { const o = this.orbit.s; return { d: D(o[0], 1, o[1]), w: 3, k: 0.6 }; }
+    if (!this.talk) return null; const a = D(P.pos.x, P.pos.y + 1.4, P.pos.z), n = this.talk.with && !this.talk.phone && (this.talk.with === 'dl' ? this.dl : this.cast.get(this.talk.with)), b = n && Number.isFinite(n.x) ? D(n.x, P.pos.y + 1.4, n.z) : a, far = Math.max(a, b), near = Math.min(a, b); return { d: (near + far) / 2, w: (far - near) / 2 + 0.95, k: 1 };
+  }
   get camOn() { return !!(this.talk || this.orbit || this.shoot); }
   key(e) {
     const go = ['Enter', 'Space', 'KeyE'].includes(e.code), pick = (box) => { const b = document.activeElement; if (go && !e.repeat) { e.preventDefault(); (b?.parentElement === box ? b : box.firstChild)?.click(); } return true; };

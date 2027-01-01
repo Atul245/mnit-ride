@@ -2,6 +2,7 @@
 // Everything faces -z. One material draws every part: `kind` says what a part is made of, `whl` lets the wheels turn.
 import * as THREE from 'three';
 import { U, M, hex, quality, clamp, lerp } from '../world/shared.js';
+import { shiny } from '../world/surface.js';
 
 export const PAINT = 0, GLASS = 1, BLACK = 2, METAL = 3, HEAD = 4, TAIL = 5, BLINK = 6, FIXED = 7, MATT = 8;
 const W1 = [1, 1, 1], C = { glass: hex(0x0c1216), black: hex(0x141517), rubber: hex(0x1a1b1c), dark: hex(0x26282b), chrome: hex(0xd3d7da), rim: hex(0xb4b9be), rim2: hex(0x6f7479), lens: hex(0x8f9ba3), tail: hex(0x8a0f0d), amber: hex(0xd8791a), plate: hex(0xf3f1e6), white: hex(0xf1efe8) };
@@ -68,11 +69,12 @@ export function vehicleMaterial(moving = false) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(kd==4) totalEmissiveRadiance+=vec3(1.,.95,.84)*(vLamp.x*uNight*7.+.06); else if(kd==5) totalEmissiveRadiance+=vec3(1.,.05,.03)*(vLamp.x*uNight*.9+vLamp.y*(1.6+uNight)); else if(kd==6) totalEmissiveRadiance+=vec3(1.,.42,.05)*vLamp.z*2.6;`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        if(kd==1) material.specularColorBlended=vec3(.13,.145,.155); // tinted glass mirrors more than bare plastic
         #ifdef USE_CLEARCOAT
         material.clearcoat*=(kd==0||kd==7||kd==4||kd==5)?1.:0.;
         #endif`);
   };
-  return m;
+  return shiny(m);
 }
 // Moving vehicles carry [wheel angle, steering, brake + 2 x indicator] for each instance.
 export function fleet(geo, mat, n) { const o = new THREE.InstancedMesh(geo.clone(), mat, n); o.geometry.setAttribute('iW', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.count = 0; return o; }

@@ -12,6 +12,8 @@ export const U = {
   fade: { value: 0 },                // leaves nearer than this, in the line of sight, are thinned out
   splat: { value: null },            // R grass, G leaf litter, B lushness, A soft-ground mask
   ao: { value: null },               // baked contact shade under buildings and trees
+  probe: { value: null },            // 360 degree picture of the campus around the rider
+  probeK: { value: 0 },              // 0 until that picture is ready
   bounds: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
 };
 
@@ -71,7 +73,7 @@ export function tex(name, { srgb = true, repeat = true, size = 0 } = {}) {
 
 // Growable vertex store for merged meshes.
 export class Geo {
-  constructor(color = true) { this.p = []; this.n = []; this.u = []; this.c = color ? [] : null; this.i = []; }
+  constructor(color = true) { this.p = []; this.n = []; this.u = []; this.c = color ? [] : null; this.i = []; this.e = null; }
   get count() { return this.p.length / 3; }
   v(x, y, z, nx, ny, nz, u, v, c) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); if (this.c) this.c.push(c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1); return this.p.length / 3 - 1; }
   quad(a, b, c, d, n, uv, col) { // counter-clockwise seen from outside
@@ -79,16 +81,28 @@ export class Geo {
     this.v(...a, ...n, uv[0], uv[1], col); this.v(...b, ...n, uv[2], uv[1], col); this.v(...c, ...n, uv[2], uv[3], col); this.v(...d, ...n, uv[0], uv[3], col);
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
+  // Notes, for the last four points added, how far each is from the middle of its face and half the face's size, in metres: used to round the edges.
+  edge(xs, ys, hw, hh) {
+    if (quality.level === 'low') return; const k = this.count - 4, E = (this.e ||= []); while (E.length < k * 4) E.push(0); const q = (v) => Math.round(clamp(v, -127, 127) * 256);
+    for (let i = 0; i < 4; i++) E.push(q(xs[i]), q(ys[i]), q(hw), q(hh));
+  }
   // axis box rotated about Y; uv in metres / s
   box(cx, y0, cz, w, h, d, ry = 0, col, s = 1) {
     const C = Math.cos(ry), S = Math.sin(ry), x = w / 2, z = d / 2, y1 = y0 + h;
     const P = (a, y, b) => [cx + a * C + b * S, y, cz - a * S + b * C], N = (a, b) => [a * C + b * S, 0, -a * S + b * C];
+    const R4 = (a, b) => this.edge([-a, a, a, -a], [-b, -b, b, b], a, b);
     this.quad(P(-x, y0, z), P(x, y0, z), P(x, y1, z), P(-x, y1, z), N(0, 1), [0, 0, w / s, h / s], col);
+    R4(x, h / 2);
     this.quad(P(x, y0, -z), P(-x, y0, -z), P(-x, y1, -z), P(x, y1, -z), N(0, -1), [0, 0, w / s, h / s], col);
+    R4(x, h / 2);
     this.quad(P(x, y0, z), P(x, y0, -z), P(x, y1, -z), P(x, y1, z), N(1, 0), [0, 0, d / s, h / s], col);
+    R4(z, h / 2);
     this.quad(P(-x, y0, -z), P(-x, y0, z), P(-x, y1, z), P(-x, y1, -z), N(-1, 0), [0, 0, d / s, h / s], col);
+    R4(z, h / 2);
     this.quad(P(-x, y1, z), P(x, y1, z), P(x, y1, -z), P(-x, y1, -z), [0, 1, 0], [0, 0, w / s, d / s], col);
+    R4(x, z);
     this.quad(P(-x, y0, -z), P(x, y0, -z), P(x, y0, z), P(-x, y0, z), [0, -1, 0], [0, 0, w / s, d / s], col);
+    R4(x, z);
   }
   add(g, m, col) { // bake a three.js geometry
     const a = g.attributes, k = this.count, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m);
@@ -101,7 +115,7 @@ export class Geo {
   }
   // Cuts one big merged mesh into square tiles, so only the tiles in view are drawn.
   split(size) {
-    const T = new Map(); for (let i = 0; i < this.i.length; i += 3) { const [a, b, c] = [this.i[i], this.i[i + 1], this.i[i + 2]], k = `${Math.floor((this.p[a * 3] + this.p[b * 3] + this.p[c * 3]) / 3 / size)},${Math.floor((this.p[a * 3 + 2] + this.p[b * 3 + 2] + this.p[c * 3 + 2]) / 3 / size)}`; let q = T.get(k); if (!q) T.set(k, (q = { g: new Geo(!!this.c), m: new Map() })); for (const v of [a, b, c]) { let n = q.m.get(v); if (n === undefined) { n = q.g.v(this.p[v * 3], this.p[v * 3 + 1], this.p[v * 3 + 2], this.n[v * 3], this.n[v * 3 + 1], this.n[v * 3 + 2], this.u[v * 2], this.u[v * 2 + 1], this.c ? [this.c[v * 3], this.c[v * 3 + 1], this.c[v * 3 + 2]] : null); q.m.set(v, n); } q.g.i.push(n); } }
+    const T = new Map(); for (let i = 0; i < this.i.length; i += 3) { const [a, b, c] = [this.i[i], this.i[i + 1], this.i[i + 2]], k = `${Math.floor((this.p[a * 3] + this.p[b * 3] + this.p[c * 3]) / 3 / size)},${Math.floor((this.p[a * 3 + 2] + this.p[b * 3 + 2] + this.p[c * 3 + 2]) / 3 / size)}`; let q = T.get(k); if (!q) T.set(k, (q = { g: new Geo(!!this.c), m: new Map() })); for (const v of [a, b, c]) { let n = q.m.get(v); if (n === undefined) { n = q.g.v(this.p[v * 3], this.p[v * 3 + 1], this.p[v * 3 + 2], this.n[v * 3], this.n[v * 3 + 1], this.n[v * 3 + 2], this.u[v * 2], this.u[v * 2 + 1], this.c ? [this.c[v * 3], this.c[v * 3 + 1], this.c[v * 3 + 2]] : null); if (this.e && v * 4 < this.e.length) { const E = (q.g.e ||= []); while (E.length < n * 4) E.push(0); E.push(...this.e.slice(v * 4, v * 4 + 4)); } q.m.set(v, n); } q.g.i.push(n); } }
     return [...T.values()].map((q) => q.g.build());
   }
   build() {
@@ -110,6 +124,7 @@ export class Geo {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
     if (this.c) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.e) { const E = new Int16Array(this.count * 4); E.set(this.e.length > E.length ? this.e.slice(0, E.length) : this.e); g.setAttribute('bev', new THREE.BufferAttribute(E, 4)); }
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
     g.computeBoundingSphere();
     return g;

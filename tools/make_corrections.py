@@ -1,9 +1,16 @@
 """Things read by eye from public satellite pictures and Street View on 30 December 2026 and written down as plain coordinates.
 Positions are approximate, usually within a few metres. Edit here, then run build_world.py."""
-import json, os
+import json, math, os
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def tile(cx, cz, s): return lambda *p: [[round(cx + (x - 640) * s, 1), round(cz + (y - 400) * s, 1)] for x, y in p]
 G = tile(-576.0, -232.2, .2153); PS = tile(-218.5, 77.4, .2153); SP = tile(129.1, 176.9, .19); MI = tile(-446.9, 254.3, .418); AR = tile(595.9, 276.4, .418); NT = tile(-218.5, -364.9, .418); ST = tile(-19.9, 143.7, .418); SW = tile(-479.7, 143.7, .418); VB = tile(39.7, 79.6, .2487); CH = tile(665.4, 44.2, .2487); WT = tile(-479.7, -121.6, .418); CT = tile(-19.9, -121.6, .418)
+def along(x0, z0, deg):  # a frame that runs along a building: a to the right, b away from its front
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg)); return lambda *p: [[round(x0 + a * c - b * s, 2), round(z0 + a * s + b * c, 2)] for a, b in p]
+VT = along(60.75, -109.25, 12.8); OT = along(-190.2, 65.2, -41.9)   # the lecture theatre complex and the open air theatre, as modelled in src/world/vltc.js and oat.js
+# The lecture theatre complex: an open hall at the front, a courtyard behind it and a way through to the south side. Traced from the 2026 satellite picture, drawn a little shallower so it fits the mapped outline.
+YARD = [(-15.5, 29.5), (-25, 30), (-25.8, 38.9), (-28.6, 43.6), (-33.4, 46), (-38.6, 45.5), (-43.5, 42.6), (-47, 39.3), (-48.5, 46), (-48, 60), (-47, 71), (-29.5, 71), (-27.5, 63), (27.5, 63), (29.5, 71), (50, 71), (50.6, 58.8), (49, 46.8), (46, 42.4), (41.6, 45.9), (36.1, 45.9), (31.8, 43.6), (28.6, 38.9), (27.6, 30), (15.5, 29.5)]
+_in = [(4.4, 60.2), (4.4, 52.8), (7.2, 51.4), (7.2, 46.6), (4.4, 45.2), (4.4, 35.7), (5.5, 34.4)]   # where the lawns meet the red path
+LAWNS = [[(-a, b) for a, b in _in] + [(-21.5, 34.4), (-23, 40.6), (-26.6, 46.6), (-32.6, 49.6), (-39.4, 49.2), (-44.4, 47), (-44.6, 61), (-26.4, 60.2)], _in + [(24, 34.4), (25.6, 40.6), (29.4, 46.6), (35.2, 49.6), (42, 49.6), (45.6, 47.4), (46.4, 61), (26.4, 60.2)]]
 aravali = {k: dict(s='aravali', f=7, r=2) for k in ('8e73', '5466', '3f38', '060e', '9188', '4e98', 'd7e7')}
 def smooth(p, n=2):  # rounds the corners of a drawn road, keeping its two ends
     for _ in range(n):
@@ -32,8 +39,9 @@ F = dict(
  joins=[['tennisroad', 0], ['archlane', 0], ['w375110767', 0]],
  # outlines in the open data with no roof under them in the 2026 pictures
  phantom=["048eb99", "082c46d", "0939a19", "0bd1b45", "0c8fda2", "110fde6", "13d46dc", "141015f", "19c1f78", "1a1c94e", "1a1e1a3", "229e3b0", "306f519", "31b46b7", "325598c", "33cf656", "38442ba", "4355e77", "4403897", "45db8e8", "485d35a", "49d8239", "4a01d79", "4b451de", "4b6a541", "4bc5881", "4d0d574", "545530a", "54e8c62", "571ec74", "5bfbac2", "5d53781", "5d842c9", "5ec3f9c", "5ee08c7", "60e01dc", "651e2b0", "69588fb", "6dfe110", "748b104", "7e52579", "80cbbd5", "80dbd4f", "84b4f38", "84d8651", "8547037", "8594226", "8ac53b4", "93db761", "9d31d62", "ad5d84f", "ae182d3", "af7bb52", "b561293", "b9b2f2c", "ba8b4da", "c93fe71", "cf0851e", "d10e0e9", "d1e371e", "d3b81fc", "d986f40", "db4f86b", "dc200ed", "dd8ca06", "e0c4121", "e7d637e", "ee84b8b", "f260ffb", "f419e52", "f695b77", "fbd3fbb", "fc83394"],
+ # outlines with rooms you can walk into: the open parts are taken out, and some of what is left is lower than the rest
+ carve={'w1421920109': dict(open=[VT((-15.5, -4), (15.5, -4), (15.5, 30), (-15.5, 30)), VT(*YARD), VT((-4.5, 60), (4.5, 60), (4.5, 96), (-4.5, 96))], low=[dict(f=3, g=VT((-39.5, -6), (-14, -6), (-14, 30.2), (-39.5, 30.2))), dict(f=3, g=VT((14, -6), (42, -6), (42, 30.2), (14, 30.2)))])},
  cut=[dict(x=-565.2, z=236.7, w=16, d=17, r=13), dict(x=-535.5, z=241.8, w=23, d=12, r=13), dict(x=492.5, z=250.5, w=34, d=15, r=1),
-      dict(x=16, z=-70, w=20, d=12, r=13), dict(x=52, z=-63, w=30, d=22, r=13), dict(x=79, z=-60, w=16, d=26, r=13),
       dict(x=737.6, z=10.8, w=34.8, d=28.6, r=-2), dict(x=-339, z=-163, w=16, d=29, r=13)],
  add=[dict(i='x-aravali-c', s='aravali', f=7, r=0, g=AR((632, 322), (651, 314), (668, 346), (690, 382), (716, 410), (748, 430), (772, 436), (768, 458), (738, 450), (706, 432), (678, 402), (654, 368))),
       # Chandrashekhar Hostel (H-16), traced from the 2026 picture; storeys counted on a visitor photo of September 2025
@@ -71,7 +79,8 @@ def put(i, **k):
 put('h9b', n='Hostel 9 (beside Hostel 6)', l='Hostel 9', k='hostel', b=['w361528732'], f='Google Maps and students call this block Hostel 9. It shares one boundary and one iron gate with Hostel 6. The institute gives the number H-9 to Aurobindo.', s='google', c=2)
 put('main-gate', x=-569, z=-234.4, r=34, f='The new entrance, opened in December 2026: fort-style towers and arches with a steel canopy. The old gate road beside it is closed.', s='press', c=3)
 put('pratap', n='Pratap Sthal', l='Pratap Sthal', k='landmark', x=-215.1, z=82.2, r=26, f='A retired Indian Air Force Mi-8 helicopter named Pratap stands on a round stone plinth, ringed by benches and hedges.', s='google', c=3)
-put('oat', x=-176, z=82, r=26, f='A broad red stage facing a lawn with curved paths.', c=3)
+put('oat', x=-172, z=85.6, r=26, f='A raised stage under a steel roof, facing a lawn with curved paths. Three openings in its back wall lead to red steps and a small round stage behind.', c=3)
+put('vltc', at=[50, -74], r=46, f='48 classrooms for 6,792 students at a time. Inaugurated on 13 October 2020. Walk in through the open entrance hall, out to the courtyard and through to the south side.')
 put('spice', x=123, z=165, r=26, f='The food court opened on 15 August 2026: stalls with round windows, a dark stone court with a pool, and a garden with round tables at the back.', s='site', c=3); D['spice'].pop('b', None)
 for old, new, n, l in (('h1-2a', 'h1', 'Parijat Hostel (H-1)', 'Parijat'), ('h1-2b', 'h2', 'Chaitanya Hostel (H-2)', 'Chaitanya'), ('h1-2c', 'h3', 'Satpura Hostel (H-3)', 'Satpura')):
     if old in D: q = D.pop(old); q.update(id=new, n=n, l=l, c=1, f='Matched to this block from the hostel numbers shown on public maps. Tell us if it is a different one.'); D[new] = q
@@ -80,8 +89,9 @@ put('shops', n='MNIT Shopping Centre', l='Shopping Centre', k='food', x=-97, z=-
 put('h4', acc=[381.6, 251], board=0); put('h7', acc=[435, 296.3]); put('uphaar', x=-164, z=-301.3); put('tank', x=-202.2, z=-245.7); put('agarden', x=652, z=16); put('miic', b=['veeb2'], c=2); put('h15', b=['v8e73', 'v5466', 'v3f38', 'v060e', 'v9188', 'v4e98', 'vd7e7', 'x-aravali-c'], c=3, f='A new boys\u2019 hostel, about 600 places: four wings fanning out from a curved front.')
 put('h16', n='Chandrashekhar Hostel (H-16)', l='Chandrashekhar', k='hostel', b=['x-chandra'], s='google', c=3, f='The newest boys\u2019 hostel: five storeys round a courtyard, with a turned brown stair tower at the entrance.')
 put('foundry', b=['x-foundry']); put('mrc', n='Materials Research Centre', l='Materials Research', k='academic', b=['x-spectro'], s='google', c=2, f='Shared instruments for looking at the structure of materials.'); put('netf', n='National Earthquake Testing Facility', l='Earthquake Testing', k='academic', b=['v0fad'], s='google', c=2, f='The tall red-roofed hall, where building frames are shaken to see how they behave in an earthquake.'); put('acharya', b=['acharya'], c=2, f='Tall staggered blocks on the northern edge of the campus.')
-put('physics', b=['w361514409']); put('tennis', x=113, z=219); put('football', x=104, z=319, l='Football', acc=[93, 255]); put('cricket', x=-37, z=287, acc=[82, 247], f='A walled ground with stone steps for the crowd, a small pavilion and floodlights.'); put('volleyball', x=20, z=66); put('basketball', x=75, z=82); put('kabaddi', n='Kabaddi Courts', l='Kabaddi', k='sport', x=201, z=257, r=24, board=0, s='google', c=3, f='Two courts on a concrete floor at the end of the sandy hostel ground.')
+put('physics', b=['w361514409']); put('tennis', x=113, z=219); put('football', x=104, z=319, l='Football', acc=[93, 255], f='A full-size pitch inside a tall green wire fence, with floodlights.'); put('cricket', x=-37, z=287, acc=[82, 247], f='A walled ground with stone steps for the crowd, a small pavilion and floodlights.'); put('volleyball', x=20, z=66); put('basketball', x=75, z=82); put('kabaddi', n='Kabaddi Courts', l='Kabaddi', k='sport', x=201, z=257, r=24, board=0, s='google', c=3, f='Two courts on a concrete floor at the end of the sandy hostel ground.')
 P['gates'][0].update(x=-569.1, z=-234.4, r=100.8, w=30)
+next(g for g in P['gates'] if g['id'] == 'staff').update(back=6.5)   # stands back from Sansthan Path, its leaves opening inwards
 def A(k, g): return dict(k=k, g=g)
 keep = []
 P['areas'] = [
@@ -107,6 +117,9 @@ P['areas'] = [
  A('plaza', PS((605, 325), (700, 325), (760, 385), (760, 470), (735, 505), (660, 520), (580, 470), (560, 450), (560, 385))), A('plaza', PS((745, 335), (770, 330), (765, 470), (748, 470))),
  A('paved', [[355.8, 206.8], [366.5, 206.8], [366.5, 211.2], [355.8, 211.2]]), A('paved', [[541.6, 222.6], [547.4, 222.6], [547.4, 236.5], [541.6, 236.5]]), A('paved', MI((275, 300), (320, 280), (420, 285), (495, 300), (480, 430), (470, 480), (290, 395))), A('paved', AR((830, 280), (888, 280), (886, 390), (835, 370))),
 ]
+_hall = VT((-15.5, -4.1), (15.5, -4.1), (15.5, 30), (-15.5, 30))
+_L = [VT(*q) for q in LAWNS]
+P['areas'] += [dict(A('paved', VT((0, 29.5), *YARD[:13], (0, 63))), minus=_L[0]), dict(A('paved', VT((0, 63), *YARD[13:], (0, 29.5))), minus=_L[1]), A('paved', [[-191.7, 51], [-184.6, 53.4], [-182, 57.8], [-199.9, 67.8], [-206, 58.8]]), A('paved', VT((-4.5, 62), (4.5, 62), (4.5, 88), (6, 101), (-6, 101), (-4.5, 88))), A('concrete', _hall)] + [A('lawn', q) for q in _L] + [A('paved', OT((-9, -4.5), (9, -4.5), (13, 6), (15.6, 13.6), (-15.6, 13.6), (-13, 6)))]
 P['courts'] = [dict(t='football', x=104.1, z=319.6, r=10.3, w=60, d=88), dict(t='cricket', x=-37, z=287.5, r=13, w=3.2, d=20.5), dict(t='basket', x=61.6, z=79.4, r=10.8, w=14.4, d=28, c='#b5483c'), dict(t='basket', x=88.4, z=85.6, r=10.8, w=14.4, d=28, c='#b5483c'), dict(t='volley', x=9.9, z=62.7, r=12, w=9, d=18), dict(t='volley', x=32.7, z=67.7, r=12, w=9, d=18),
  dict(t='tennis', x=95.3, z=214.9, r=11, w=10.97, d=23.77, c='#4c5c70'), dict(t='tennis', x=112.6, z=219.1, r=11, w=10.97, d=23.77, c='#4c5c70'), dict(t='tennis', x=130.4, z=222.9, r=11, w=10.97, d=23.77, c='#4c5c70'), dict(t='basket', x=638.3, z=68.9, r=6.5, w=15, d=28, c='#9a9b96'), dict(t='basket', x=657.6, z=71, r=6.5, w=15, d=28, c='#9a9b96'), dict(t='kabaddi', x=192.6, z=256.3, r=2, w=13, d=10), dict(t='kabaddi', x=208.9, z=256.9, r=2, w=13, d=10), dict(t='nets', x=77, z=165, r=12, w=3.6, d=19), dict(t='nets', x=84.5, z=166.6, r=12, w=3.6, d=19)]
 # High net fences: outline, height, and the side (counted from 0) that has the way in
@@ -116,8 +129,9 @@ P['nets'] = [dict(g=VB((474, 246), (690, 288), (645, 450), (442, 404)), h=6, way
 # Gates sit across a lane (width taken from the lane) or, with on=0, across an opening w metres wide. out: compass-style vector pointing out of the compound.
 # side: which side of the gate, seen from outside, has the small gate and the guard's cabin. src: sv14 = Street View May 2014, v22 = visitor 360 picture 2022, sat = seen from above, est = estimated.
 P['compounds'] = [
- # The sports grounds: rubble walls seen in the athletic meet photos of October 2026 and on the satellite picture. Where the gates are is an estimate, except the one at the end of the tennis road.
- dict(id='gfoot', k='stone', h=1.75, src='sat', w=[[[76.6, 258.8], [146.8, 273.4], [148.3, 276], [147.9, 375.7], [62, 373.8], [52.8, 367.6], [58.9, 340.6], [61.7, 322.8], [65.8, 303.6], [69.7, 284.4], [73.9, 267.5], [76.6, 258.8], [77.2, 247]]],
+ # The football ground: green posts and green wire mesh on a low stone base, from a visitor photo of January 2026.
+ # The cricket ground: rubble walls seen in the athletic meet photos of October 2026 and on the satellite picture. Where the gates are is an estimate, except the one at the end of the tennis road.
+ dict(id='gfoot', k='wire', h=3.6, src='v26', w=[[[76.6, 258.8], [146.8, 273.4], [148.3, 276], [147.9, 375.7], [62, 373.8], [52.8, 367.6], [58.9, 340.6], [61.7, 322.8], [65.8, 303.6], [69.7, 284.4], [73.9, 267.5], [76.6, 258.8], [77.2, 247]]],
       gates=[dict(x=94.4, z=262.5, on=0, w=4, out=[.203, -.979], side=1, leaf='bars', seat=0)]),
  dict(id='gcric', k='stone', h=1.75, src='sat', w=[[[52.8, 367.6], [32, 365.2], [11, 356.8], [-27, 351], [-42, 347.8], [-61, 345.2], [-96, 337], [-118.8, 327.2], [-121.2, 309], [-120.7, 284], [-114.7, 254], [-107.6, 212], [-106, 197.4]], [[77.4, 240.8], [77.2, 247]]],
       gates=[dict(x=77.3, z=243.9, on=0, w=4.2, out=[1, 0], side=1, leaf='bars', cab=[81.4, 238.4, 0, '#e8e4da'], seat=0)]),
@@ -153,7 +167,8 @@ P['compounds'] = [
       gates=[dict(x=655.6, z=223, on=0, w=5, out=[0, -1], side=1, seat=0, leaf='bars'), dict(x=669.8, z=222.8, on=0, w=5, out=[0, -1], side=1, cab=[663.2, 226.8, 0, '#e8e4da'], seat=[665.3, 224.6, 0], leaf='bars', board=1)]),
 ]
 # Solid things modelled by hand that nothing else may stand in: outlines, and rounds of x, z, radius
-P['blocks'] = [[[-86.3, -228], [-89, -226.7], [-85.9, -219.8], [-87.4, -214.5], [-88.9, -209], [-90.3, -205.6], [-94.4, -202.4], [-92.6, -199.7], [-81, -198], [-74, -206], [-74, -224]]]
+P['blocks'] = [[[-86.3, -228], [-89, -226.7], [-85.9, -219.8], [-87.4, -214.5], [-88.9, -209], [-90.3, -205.6], [-94.4, -202.4], [-92.6, -199.7], [-81, -198], [-74, -206], [-74, -224]],
+ _hall, VT((-4.2, 30), (4.2, 30), (4.2, 64), (-4.2, 64)), OT((-5, -.5), (-17.6, 17), (-15, 36.5), (15, 36.5), (17.6, 17), (5, -.5))]
 P['rounds'] = [[-96.7, -211.3, 2], [-102.9, -212.7, 1.4], [-102.1, -209.2, 1.4], [-98.9, -205.9, 1.4], [-94.6, -207.2, 1.4], [-91.9, -212.2, 1.4], [-97.6, -216.6, 1.4], [-92.6, -217, 1.4], [-124.3, -191.9, 2.4], [-128.8, -197.4, 1.9], [-133, -191.4, 3]]
 # Trees seen in the shopping court and its garden: x, z, kind (2 acacia, 0 neem), size
 P['trees'] = [[107.8, 152.4, 3, 1.5], [139.1, 152.8, 0, 1.25], [131.7, 161.4, 2, 1.35], [99.9, 181.5, 3, 1.75], [102.4, 189.4, 3, 1.2], [142.4, 191.8, 3, 1.35], [139, 188.2, 0, .8], [149.3, 201.4, 0, .75], [150.6, 172.8, 0, 1], [149.8, 178.4, 0, 1.05], [152.2, 162.4, 0, .6],
@@ -163,7 +178,7 @@ P['trees'] = [[107.8, 152.4, 3, 1.5], [139.1, 152.8, 0, 1.25], [131.7, 161.4, 2,
  [-62.4, 203.6, 0, 1.25], [-45.4, 206.8, 0, .85], [-8, 214.4, 0, 1], [5.6, 218, 0, 1], [13.6, 220, 0, .95], [20.6, 222, 0, .9], [41, 227.6, 0, .75], [52, 229.6, 0, 1.1], [59, 232.6, 0, 1.1],
  [70.9, 273.6, 0, 1], [66.2, 295, 0, 1.15], [61.8, 313, 0, 1.2], [62, 320, 0, .9], [57.6, 332.6, 0, 1.05], [55.8, 341.6, 0, 1],
  [-94.4, -220.4, 2, 1.25], [-109.6, -216.6, 0, .95], [-93.6, -229.4, 0, .8], [-111.6, -204.6, 2, 1.2], [-101.8, -196.6, 2, 1.25], [-137.3, -187.9, 0, .95], [-126.3, -185.6, 0, .9], [-117.6, -198.8, 2, 1.1]]
-P['clear'] = [[-215, 82, 29], [-226, 62, 14], [115, 165, 14], [127, 165, 14], [139, 165, 12], [115, 180, 12], [130, 182, 12], [142, 182, 10], [115, 193, 9], [127, 194, 11], [139, 197, 9], [125, 153, 12], [143, 154, 11], [81, 246, 9], [-36, 97, 6], [434, 294, 9], [428, 283, 8], [684, 40, 8], [381, 254, 7], [51, -256, 7], [167, 199, 6], [-101, -210, 17], [-88, -224, 9], [-127, -192, 11], [56, -122, 22], [-215, 82, 19], [-175, 82, 24], [-120, 118, 34], [-90, 110, 30], [-569, -234, 34], [-209, -247, 13], [391, 272, 9], [-168, -308, 9], [-457, 62, 32], [650, 243, 26], [-592, -306, 26], [660, 71, 27], [201, 257, 20], [74, 81, 30], [20, 65, 30], [700, 12, 20], [745, 10, 44]]
+P['clear'] = [[16, -60, 26], [48, -56, 26], [78, -48, 26], [56, -94, 20], [38, -13, 13], [-323, -512, 12], [-215, 82, 29], [-226, 62, 14], [115, 165, 14], [127, 165, 14], [139, 165, 12], [115, 180, 12], [130, 182, 12], [142, 182, 10], [115, 193, 9], [127, 194, 11], [139, 197, 9], [125, 153, 12], [143, 154, 11], [81, 246, 9], [-36, 97, 6], [434, 294, 9], [428, 283, 8], [684, 40, 8], [381, 254, 7], [51, -256, 7], [167, 199, 6], [-101, -210, 17], [-88, -224, 9], [-127, -192, 11], [56, -122, 22], [-215, 82, 19], [-175, 82, 24], [-120, 118, 34], [-90, 110, 30], [-569, -234, 34], [-209, -247, 13], [391, 272, 9], [-168, -308, 9], [-457, 62, 32], [650, 243, 26], [-592, -306, 26], [660, 71, 27], [201, 257, 20], [74, 81, 30], [20, 65, 30], [700, 12, 20], [745, 10, 44]]
 P['parking'] = [dict(k='cycle', x=371.2, z=224.7, r=90, n=16, rows=1), dict(k='moto', x=-588, z=-303, r=13, n=26, rows=2), dict(k='cycle', x=9, z=18, r=103, n=30, rows=2), dict(k='cycle', x=27.8, z=38, r=13, n=44, rows=2), dict(k='moto', x=54.9, z=28.6, r=103, n=24, rows=2), dict(k='car', x=-264, z=-167, r=103, n=14, rows=1), dict(k='car', x=-275, z=-120, r=103, n=15, rows=1), dict(k='car', x=202, z=-108, r=13, n=20, rows=1), dict(k='cycle', x=-217, z=125, r=103, n=52, rows=2), dict(k='moto', x=-254, z=-61, r=13, n=22, rows=2), dict(k='car', x=-546, z=-20, r=103, n=9, rows=1), dict(k='cycle', x=640, z=-14, r=8, n=24, rows=1), dict(k='cycle', x=105.5, z=-100, r=35, n=12, rows=1), dict(k='cycle', x=478, z=221, r=0, n=18, rows=1), dict(k='cycle', x=692, z=248, r=90, n=30, rows=2), dict(k='car', x=260, z=-258, r=103, n=11, rows=1), dict(k='moto', x=701, z=27, r=62, n=7, rows=1), dict(k='cycle', x=121, z=150.6, r=0, n=14, rows=1), dict(k='cycle', x=-330, z=-61, r=13, n=16, rows=1)]
 # small things that stand about; build_world.py moves any that would be on a road, in a court or against a wall
 P['benches'] = [[-446, 28, 166], [-463, 92, -14], [-344, -329, 166], [-296, -320, 166], [-310, -258, -14], [-60, -168, -14], [-20, -160, -14], [640, 6, 190], [668, 12, 100], [-246, -176, 166], [24, -121, 20], [100, -106, -14], [150, 152, 90], [-480, 58, 104], [699, -6, 40], [704, 34, -50]]
@@ -182,7 +197,8 @@ P['spots'] = [['fountain', -100.6, -214.6, -96.7, -211.3], ['vltc', 50, -127, 40
 P['cones'] = [[-548, -234], [-548, -231], [-548, -237], [-545, -234.5], [693.5, 42.5], [694.5, 41], [-592, -286], [152, 156]]
 # red clay pots marked MNIT, set in rows along kerbs and steps (Chandrashekhar forecourt from a visitor photo; the rest in keeping)
 P['pots'] = [CH((702, 232), (724, 300), (724, 372)), CH((748, 222), (782, 254)), CH((782, 316), (779, 344), (812, 386)), [[-309, -170], [-306, -130]], [[34, -124], [62, -117]], [[104, 150.5], [118, 150.7]], [[141, 150.7], [153, 150.6]], [[-240, 60], [-233, 90]], [[617, 226], [640, 226]], [[636, -20], [652, -17]]]
-P['hedges'] = [[[-138.6, -193.4], [-126.4, -203]], [[-469, 28], [-431, 35]], [[-484, 88], [-445, 95]], [[-292, -180], [-200, -160]], [[-355, -66], [-322, -59]], [[30, -124], [38, -129], [48, -131], [58, -130], [66, -126], [72, -120]],
+P['hedges'] = [VT((-5.1, 36.6), (-5.1, 44.8)), VT((-5.1, 53.4), (-5.1, 59.6)), VT((5.1, 36.6), (5.1, 44.8)), VT((5.1, 53.4), (5.1, 59.6)), VT((-7, 35), (-20.5, 35)), VT((7, 35), (23, 35)),
+ [[-138.6, -193.4], [-126.4, -203]], [[-469, 28], [-431, 35]], [[-484, 88], [-445, 95]], [[-292, -180], [-200, -160]], [[-355, -66], [-322, -59]], [[30, -124], [38, -129], [48, -131], [58, -130], [66, -126], [72, -120]],
  PS((568, 372), (560, 385), (560, 450)), PS((596, 340), (612, 326), (640, 326)), PS((668, 326), (690, 326), (712, 342)), PS((735, 360), (750, 380)), PS((750, 440), (748, 465), (735, 478))]
 # every parking row stands on a paved bay, not on grass
 import math as _m

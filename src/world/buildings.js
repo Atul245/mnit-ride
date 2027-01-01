@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, tex, Geo, pts, mulberry, hex, quality } from './shared.js';
 import { triangulate } from './ground.js';
+import { surface, bevel, shiny } from './surface.js';
 
 // bay width and storey height match the facade paintings; tint multiplies only plain wall
 const STYLE = {
@@ -55,9 +56,9 @@ export function facadeMaterial(name) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec2 id=floor(vMapUv*vec2(8.,4.)); float r=hh(id+floor(vWp.xz*.045)); float on=step(.52,r)*mk.r; vec3 wc=mix(vec3(1.,.62,.28),vec3(.86,.93,1.),step(.82,fract(r*7.3)));
           totalEmissiveRadiance+=wc*on*(.35+.65*fract(r*13.7))*uNight*uNight*1.5; }`)
-      .replace('#include <lights_fragment_begin>', 'normal=normalize(mix(normal,nonPerturbedNormal,glassy*.8));\n#include <lights_fragment_begin>');
+      .replace('#include <lights_fragment_begin>', 'normal=normalize(mix(normal,nonPerturbedNormal,glassy*.8));\n#include <lights_fragment_begin>').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColorBlended=mix(material.specularColorBlended,vec3(.11,.125,.14),glassy);');
   };
-  return m;
+  m.customProgramCacheKey = () => 'facade'; return bevel(shiny(m), 0.05);
 }
 
 export function buildBuildings(scene, w) {
@@ -70,6 +71,7 @@ export function buildBuildings(scene, w) {
   const solarM = new THREE.MeshStandardMaterial({ color: 0x0e1c3a, roughness: 0.16, metalness: 0.45 });
   solarM.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC=uv;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vC;').replace('#include <color_fragment>', '#include <color_fragment>\n { vec2 g=fract(vC); float fr=max(step(.975,g.x)+step(g.x,.025),step(.97,g.y)+step(g.y,.03)); vec2 c=fract(vC*vec2(6.,6.)); float ln=max(step(.95,c.x),step(.95,c.y))*smoothstep(60.,15.,length(vViewPosition)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.2,.3),ln*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.57,.6),clamp(fr,0.,1.)); }'); }; solarM.defines = { USE_UV: '' }; solarM.customProgramCacheKey = () => 'solar';
   const ashM = new THREE.MeshStandardMaterial({ map: tex('sandstone'), normalMap: tex('sandstone_n', { srgb: false }), roughness: 0.92, vertexColors: true });
+  surface(roofM, 'roof', { bump: 0.8 }); bevel(surface(trimM, 'plaster', { bump: 0.7 }), 0.04); bevel(surface(ashM, 'sandstone'), 0.045); shiny(solarM);
   const SHEET = { 1: hex(0x6f9fd8), 3: hex(0xb9483a), 4: hex(0xc3c7c9), 5: hex(0xeef0f0) };
   // rows of tilted panels, lined up with the building and kept inside its outline
   const solar = (geo, ring, holes, y, cx, cz, dense) => {
@@ -102,12 +104,13 @@ export function buildBuildings(scene, w) {
           const D = pil + 0.5, g2 = st.pil === 'ashlar' ? bin(cx, cz, 'ashlar') : tr, X = (ax + bx) / 2 - nx * (D / 2 - 0.06), Z = (az + bz) / 2 - nz * (D / 2 - 0.06), ry = Math.atan2(-tz, tx), c = st.pil === 'ashlar' ? [0.96, 0.93, 0.88] : tint;
           g2.box(X, 0, Z, L + 0.1, H + 1.75, D, ry, c, 2.6); tr.box(X, H + 1.75, Z, L + 0.28, 0.14, D + 0.2, ry, trim, 2);
         }
+        const turn = (u, v, q) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, m = Math.hypot(q[0] - v[0], q[1] - v[1]) || 1; return ((v[0] - u[0]) * (q[1] - v[1]) - (v[1] - u[1]) * (q[0] - v[0])) / l / m > 0.4; }, n = p.length, ca = turn(p[(i + n - 1) % n], p[i], p[(i + 1) % n]), cb = turn(p[i], p[(i + 1) % n], p[(i + 2) % n]);
         const bays = Math.max(1, Math.round(L / st.bay)), plain = L < 2.1, off = Math.floor(rnd() * 4);
         for (let f = 0; f < floors; f++) {
           const row = st.r0 && !f ? st.r0 : f === 0 ? 0 : 1 + ((f - 1) % 3), y0 = f * fh, y1 = y0 + fh, v0 = row / 4, v1 = v0 + 0.25;
           const rub = plain && st.t === 'stone', u0 = rub ? 0.208 : plain ? 0.004 : off / 4, u1 = rub ? 0.208 + Math.min(0.12, L / 16) : plain ? 0.018 : (off + bays) / 4; // a narrow return wall: bare rubble at its true size
           // seen from outside, the wall runs from b to a
-          g.quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], [u0, v0, u1, v1], tint);
+          g.quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], [u0, v0, u1, v1], tint); if (camp && (ca || cb)) { const xa = ca && !cb ? 100 : ca ? L / 2 : L - 100, xb = xa - L, hw = ca && cb ? L / 2 : 100; g.edge([xb, xa, xa, xb], [0, 0, 0, 0], hw, 100); } // round the outer corners
         }
         const ry = Math.atan2(-tz, tx), mx = (ax + bx) / 2, mz = (az + bz) / 2;
         if (camp && st.hood && L > 2.6 && !pil) { const [hy, hd, hh, hc] = st.hood, c = hex(hc); for (let f = 0; f < floors; f++) tr.box(mx + nx * (hd / 2 - 0.05), f * fh + hy, mz + nz * (hd / 2 - 0.05), L, hh, hd, ry, c, 2); } // sun hoods over each strip of windows

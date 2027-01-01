@@ -155,6 +155,11 @@ for i_,parts in FIX['split'].items():
             g_=rest.intersection(Polygon(z_)) if z_ else rest; rest=rest.difference(Polygon(z_)) if z_ else Polygon()
             for k_ in polys(g_):
                 if k_.area>12: B.append(dict(q,i=i_+('_b' if n_ else ''),p=k_,s=st_,f=fl_,fh=None))
+for i_,c_ in FIX['carve'].items():                       # halls and courtyards you can walk into
+    for q in [v for v in B if v['i']==i_]:
+        B.remove(q); rest=Polygon(q['p'].exterior).difference(unary_union([Polygon(g).buffer(0) for g in c_['open']]))
+        for l_ in c_['low']: g_=rest.intersection(Polygon(l_['g'])); rest=rest.difference(Polygon(l_['g'])); B+=[dict(q,p=k_.simplify(.1),f=l_['f']) for k_ in polys(g_) if k_.area>12]
+        B+=[dict(q,p=k_.simplify(.1)) for k_ in polys(rest) if k_.area>12]; print('carved',i_,[(round(v['p'].area),v['f'],len(v['p'].interiors)) for v in B if v['i']==i_])
 for x in FIX['cut']:            # courtyards seen on satellite that the outlines miss
     h=affinity.translate(affinity.rotate(box(-x['w']/2,-x['d']/2,x['w']/2,x['d']/2),x['r'],origin=(0,0)),x['x'],x['z'])
     for q in B:
@@ -285,14 +290,19 @@ RU=unary_union([p for p in polys(RU) if p.area>8 and not p.buffer(-.7).is_empty]
 # ---- gates in the campus wall: each sits where its road meets the wall; any other road that meets the wall gets a shut steel gate ----
 RING=LineString(CAMPUS.exterior.coords); gates=places_in['gates']; MGZ=Polygon([gp(*q) for q in WING]+[gp(-q[0],q[1]) for q in reversed(WING)]).buffer(1.3); FL=lambda d:RING.interpolate(d%RING.length)
 def tang(d): a,b=FL(d-1.5),FL(d+1.5); return math.degrees(math.atan2(b.y-a.y,b.x-a.x))
-XP=[]
+XP=[]; WRET=[]
 for r in hard:
     q=LineString(r['g']).intersection(RING)
     for p in ([q] if q.geom_type=='Point' else getattr(q,'geoms',[])):
         p=p if p.geom_type=='Point' else p.interpolate(.5,normalized=True)
         if not MGZ.buffer(2).contains(p): XP.append((p,r))
 for g in gates[1:]:
-    q0=Point(mv((g['x'],g['z']))); c=[(p,r) for p,r in XP if p.distance(q0)<18]; p=min(c,key=lambda v:v[0].distance(q0))[0] if c else RING.interpolate(RING.project(q0)); t=tang(RING.project(p)); t+=180*round((g['r']-t)/180); print('gate',g['id'],'moved',round(p.distance(q0),1),'turned',round(t-g['r'],1),'road' if c else 'NO ROAD'); g['x'],g['z'],g['r']=round(p.x,1),round(p.y,1),round(t,1)
+    q0=Point(mv((g['x'],g['z']))); c=[(p,r) for p,r in XP if p.distance(q0)<18]; p=min(c,key=lambda v:v[0].distance(q0))[0] if c else RING.interpolate(RING.project(q0)); t=tang(RING.project(p)); t+=180*round((g['r']-t)/180); print('gate',g['id'],'moved',round(p.distance(q0),1),'turned',round(t-g['r'],1),'road' if c else 'NO ROAD'); 
+    g['x'],g['z'],g['r']=round(p.x,1),round(p.y,1),round(t,1)
+    if g.get('back'):                                   # set back from the public road: the wall turns in on both sides to meet the pillars
+        a_=math.radians(t); n_=(-math.sin(a_),math.cos(a_)); k_=1 if CAMPUS.contains(Point(p.x+n_[0]*4,p.y+n_[1]*4)) else -1; n_=(n_[0]*k_,n_[1]*k_); u_=(math.cos(a_),math.sin(a_)); g['w0']=(p.x,p.y,t)
+        g['x'],g['z']=round(p.x+n_[0]*g['back'],1),round(p.y+n_[1]*g['back'],1); g['r']=round(t+(180 if k_>0 else 0),1)
+        for s_ in(-1,1): o_=RING.interpolate(RING.project(Point(p.x+u_[0]*s_*(g['w']/2+5.2),p.y+u_[1]*s_*(g['w']/2+5.2)))); WRET.append([(o_.x,o_.y),(g['x']+u_[0]*s_*(g['w']/2+1.6),g['z']+u_[1]*s_*(g['w']/2+1.6))])
 SHUT=[]; CUTR=[]
 for p,r in XP:
     if any(p.distance(Point(g['x'],g['z']))<g['w']/2+4 for g in gates[1:]) or any(p.distance(Point(g['x'],g['z']))<g['w']/2+5 for g in SHUT): continue
@@ -530,7 +540,7 @@ for e in ways:
 SOLIDB=unary_union([b['p'] for b in B if b['s']!='canopy']).buffer(.05)
 for a in places_in['areas']:
     if a['k'] in('court','plaza','apron','concrete','slate','tile','paved','slab'):
-        for q in polys(Polygon(a['g']).buffer(0).difference(RU.buffer(.12)).difference(SOLIDB)): # paving runs on under an open shed
+        for q in polys(Polygon(a['g']).buffer(0).difference(RU.buffer(.12)).difference(SOLIDB).difference(Polygon(a['minus']).buffer(0) if 'minus' in a else Polygon())): # paving runs on under an open shed
             if q.area>3 and not q.interiors: area(a['k'],q.exterior.coords[:-1])
             elif q.area>3:                      # split a ring so it needs no holes
                 x0,z0,x1,z1=q.bounds; mx=q.interiors[0].centroid.x
@@ -542,8 +552,10 @@ for a in places_in['areas']:
 for q in APRON: area('concrete',q.exterior.coords[:-1])
 
 # ---- campus wall and gates ----
-def gw(g): a=math.radians(g['r']); h=g['w']/2+(1.45 if g['t']=='plain' else .35); return LineString([(g['x']-math.cos(a)*h,g['z']-math.sin(a)*h),(g['x']+math.cos(a)*h,g['z']+math.sin(a)*h)]).buffer(1.2,cap_style='flat')
-cut=unary_union([gw(g) for g in gates[1:]]+[MGZ]); wall=[flat(q.coords) for q in lines(linemerge(lines(RING.difference(cut).difference(allb.buffer(-.15))))) if q.length>.3]
+def gw(g):
+    if g.get('w0'): x_,z_,t_=g['w0']; a=math.radians(t_); h=g['w']/2+5.2; return LineString([(x_-math.cos(a)*h,z_-math.sin(a)*h),(x_+math.cos(a)*h,z_+math.sin(a)*h)]).buffer(1.2,cap_style='flat')
+    a=math.radians(g['r']); h=g['w']/2+(1.45 if g['t']=='plain' else .35); return LineString([(g['x']-math.cos(a)*h,g['z']-math.sin(a)*h),(g['x']+math.cos(a)*h,g['z']+math.sin(a)*h)]).buffer(1.2,cap_style='flat')
+cut=unary_union([gw(g) for g in gates[1:]]+[MGZ]); wall=[flat(q.coords) for q in lines(linemerge(lines(RING.difference(cut).difference(allb.buffer(-.15))))) if q.length>.3]+[flat(l.coords) for q in WRET for l in lines(LineString(q).difference(RU.buffer(.55))) if l.length>.5]
 gaps=[q for q in lines(RING.difference(unary_union([LineString([(l[i]/10,l[i+1]/10) for i in range(0,len(l),2)]).buffer(.25) for l in wall])).difference(cut.buffer(.1)).difference(allb.buffer(.1))) if q.length>.6]
 print('campus wall',len(wall),'pieces',round(sum(LineString([(l[i]/10,l[i+1]/10) for i in range(0,len(l),2)]).length for l in wall)),'m, open gaps',[(round(q.length,1),round(q.coords[0][0]),round(q.coords[0][1])) for q in gaps])
 
@@ -614,7 +626,7 @@ for a in places_in['palms']:
 hed=[flat(l.coords) for h in places_in['hedges'] for l in lines(LineString(h).difference(RU.buffer(.7)).difference(allb.buffer(.4)).difference(SOLID.buffer(.3))) if l.length>1.5]
 
 # ---- street lamps, benches, parked bikes ----
-L=[];used=[]
+L=[];used=[]; GWAY=unary_union([Polygon([(g['x']+math.cos(a)*i*(g['w']/2+2)-math.sin(a)*j*9,g['z']+math.sin(a)*i*(g['w']/2+2)+math.cos(a)*j*9) for i,j in((-1,-1),(1,-1),(1,1),(-1,1))]) for g in gates[1:] for a in[math.radians(g['r'])]]); prepare(GWAY)
 for r in campR:
     l=LineString(r['g'])
     if l.length<20: continue
@@ -623,7 +635,7 @@ for r in campR:
         d=9
         while d<s.length:
             p=s.interpolate(d); q=l.interpolate(l.project(p))
-            if allb.distance(p)>.4 and SOLID.distance(p)>.35 and RU.distance(p)>.35 and all((p.x-a)**2+(p.y-b)**2>400 for a,b in used):
+            if allb.distance(p)>.4 and SOLID.distance(p)>.35 and RU.distance(p)>.35 and not GWAY.contains(p) and all((p.x-a)**2+(p.y-b)**2>400 for a,b in used):
                 used.append((p.x,p.y)); L+= [dm(p.x),dm(p.y),int(round(math.degrees(math.atan2(q.x-p.x,q.y-p.y))))]
             d+=27
 
@@ -705,7 +717,7 @@ for b in B: bb[b['i']].append(b['p'])
 for p in places_in['places']:
     if 'b' in p:
         g=unary_union([q for i in p['b'] for q in bb[i]]); assert not g.is_empty,p; c=g.representative_point() if not g.contains(g.centroid) else g.centroid
-        x,z=c.x,c.y; ref=g
+        x,z=p.get('at',(c.x,c.y)); ref=g
     else:
         x,z=p['x'],p['z']
         if p['id'] in('staff-gate','south-gate','back-gate'): x,z=mv((x,z))

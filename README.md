@@ -55,7 +55,23 @@ Who is about depends on the real hour. Courts fill up from about 4 pm and empty 
 
 ## Picture quality
 
-Menu, Picture quality. High and Medium draw the scene into a float buffer and finish it with contact shade, glow, sun shafts, tone curve, grading and sharpening (`src/world/post.js`). Phone skips that. If the frame rate stays low, the ride lowers sharpness first, then shadows, then the finishing pass. The menu shows the current frame rate.
+Menu, Picture quality. Auto picks High for a strong graphics card, Medium for other computers and good phones, and Phone for the rest. The menu also has switches for the effects, and four colour moods: Natural, Gulabi, Film and Bright.
+
+| Effect | What you see | Where it is |
+|---|---|---|
+| Bevel | Edges of walls, kerbs, steps and piers catch a line of light | `bevel` in `src/world/surface.js` |
+| Normal and roughness maps | Bumps, and dull or shiny patches, on roads, paving, stone, plaster and roofs | `surface` in `src/world/surface.js`, painted by `tools/make_surface.py` |
+| Ambient occlusion | Shade in corners, joints and under cars | `mAO` in `src/world/post.js` |
+| Soft shadows | Sharp at the foot of a thing, softer further away | `patchShaders` in `src/world/surface.js` |
+| HDRI and reflections | A 360 degree picture of the campus around you, mirrored in cars, windows and water | `Probe` in `src/world/surface.js` |
+| Reflections in wet roads | Buildings and people mirrored when it rains | `mSSR` in `src/world/post.js` |
+| Volumetric light | Sun rays through trees, glow under lamps at night | `mAir` in `src/world/post.js` |
+| Depth of field | Blurred background in talks, photos and on the start page | `mDof` in `src/world/post.js` |
+| Motion blur | The sides blur above about 15 km/h; the rider stays sharp. Off if your device asks for reduced motion | `mMB` in `src/world/post.js` |
+| Colour grading | The mood changes with the height of the sun | `MOOD` and `LOOK` in `src/world/post.js` |
+| Particles | Dust, spray, leaves, specks in sunbeams, raindrops, insects at lamps | `src/world/particles.js` |
+
+Phone quality has only the dust and the leaves, to stay fast. If the frame rate stays low, the ride gives up sharpness first, then the mirrored campus, then rays, blur and wet-road reflections, then shadows, then the whole finishing pass. The menu shows the current frame rate.
 
 ## Physics
 
@@ -72,6 +88,7 @@ Edit the data, then run the script. You need Python 3 with `shapely`, `numpy`, `
 | Roads, missing buildings, woods, poles | `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` |
 | Hostel walls, gates, cabins, chairs, where dogs live | `compounds` and `dogs` in `tools/make_corrections.py` (more dogs are spread over the campus by `tools/build_world.py`); shapes in `src/world/compounds.js` | `python tools/make_corrections.py`, then `npm run world` |
 | Wall and ground textures | `tools/make_textures.py` | `npm run textures` |
+| Bumps and shine of those textures | `tools/make_surface.py` | `npm run textures` |
 | Leaves | `tools/make_leaves.py` | `python tools/make_leaves.py` |
 | The dogs' shape / movements | `tools/make_dog.py` / `src/actors/dogs.js` | `python tools/make_dog.py` (needs `scikit-image` and `bpy`) / nothing |
 | Cycle stands, where the friends stand, where games and chapters start | `stands` and `spots` in `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` |
@@ -82,6 +99,8 @@ Edit the data, then run the script. You need Python 3 with `shapely`, `numpy`, `
 | Which way a building faces, for its paved front, door and board | `front` in `tools/make_corrections.py`; names on the boards in `src/world/signs.js` | `python tools/make_corrections.py`, then `npm run world` |
 | Spice Square and its garden | `src/world/spice.js` | nothing |
 | Cricket steps and pavilion | `src/world/grounds.js` | nothing |
+| VLTC entrance hall, courtyard and the way through | `src/world/vltc.js`; the rooms are cut out of the building's outline by `carve` in `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` if you change `carve` |
+| Open Air Theatre | `src/world/oat.js` | nothing |
 | Piya Milan Chowk, the shopping centre, its fountain and tables | `src/world/shops.js` | nothing |
 | Gate, Pratap Sthal, Chandrashekhar towers, court nets | `src/world/landmarks.js` | nothing |
 
@@ -101,7 +120,11 @@ OpenStreetMap was traced from older pictures and sits about 4 to 9 m off the 202
   - Guesses: the gates of Hostels 2 and 3, Maitri and Acharya Bhawan, and the fence along the road at Hostels 2 and 3 (Street View of 2014 shows only a wire fence there).
 - Piya Milan Chowk. The shopping centre follows photographs from 2020 to 2022 and the 2026 satellite picture. The mast on the roundabout is drawn from its shadow, so its height and top are guesses. Which shops are open today is not known.
 - Campus boundary. The west wall along JLN Marg is mapped. The rest was read from the 2026 satellite picture: it runs along the edge of Sansthan Path, Calgiri Marg and the houses in the south. The wall's look is a guess, and so are the shut gates at the old entrance and on the Agra Road side.
-- Cricket and football grounds. The walls, stone steps and pavilion follow the 2026 satellite picture and MNIT's athletic meet photos of October 2026. Light masts: six at tennis and four at cricket can be seen by their shadows; the other two at cricket and all four at football are estimated spots. The gate at the end of the tennis road is seen from above; the football gate and the one on the north field are guesses.
+- VLTC. The entrance hall follows visitor photos of 2018 and 2022, a 360° picture of 2019 and MNIT's film of October 2020; the courtyard and the red path follow the 2026 satellite picture. Three things are simplified: the courtyard is at the same level as the hall (on campus it looks one floor lower), two glass doors in the back wall lead straight out to it, and the passage to the south side is straight and flat. Heights and the inside of the passage are estimates.
+- Open Air Theatre. The stage, the back wall with three openings and the steel roof follow visitor photos of 2022. The red steps and the small round stage behind the wall are from a photo of January 2020, before the roof was built, so they may look different now.
+- Staff gate. The satellite picture shows two white posts in the driveway. The gate stands back from Sansthan Path so that nothing touches the road; its look is a guess.
+- Football ground. The green wire fence on a low stone base is from a visitor photo of January 2026. The photo shows one side only; the ride has the same fence all round. The gate's place is a guess.
+- Cricket ground. The walls, stone steps and pavilion follow the 2026 satellite picture and MNIT's athletic meet photos of October 2026. Light masts: six at tennis and four at cricket can be seen by their shadows; the other two at cricket and all four at football are estimated spots. The gate at the end of the tennis road is seen from above; the one on the north field is a guess.
 - Department buildings. Stone, white bands and piers follow Street View of 2014 and newer visitor photos of Computer Science and Electronics. Electrical, Physics and Chemical are drawn with three storeys and Civil and Chemistry with two, which is an estimate. Doors, porches and red name boards are placed by eye.
 - Paving. Every building has a concrete strip and a paved front with a path to the road. Large paved courts (Electronics, the canteen, Prabha Bhawan, Spice Square) follow the satellite picture; the rest is a rule.
 - Cycle stands, playing hours, floodlights at the smaller courts, delivery riders, and the cars inside the campus with their routes and hours. All invented. The cars are original designs, not any company's model. The riders carry made-up colours and no company's name, because those names and logos are trademarks.

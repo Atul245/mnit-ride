@@ -2,6 +2,7 @@
 // on foot the pose blends between captured standing, walking and running.
 import * as THREE from 'three';
 import { Geo, M, hex, clamp, lerp, quality } from '../world/shared.js';
+import { shiny } from '../world/surface.js';
 import { BIKE, bikeFrame, bikeFork, bikeWheel, crank } from './models.js';
 import { skinMaterial, skinTex } from './people.js';
 import { Rig, aim, ax, X, Y, Z } from './rig.js';
@@ -16,7 +17,7 @@ export const BLUE = [0.012, 0.085, 0.30];
 // id: which body to use. tint: colour of the dyeable cloth. lamp: only the player's cycle carries a real light.
 export class Rider extends Rig {
   constructor(people, { id = 'rider', tint = [1, 1, 1], bag: carry = true, lamp = true, paint: rgb = BLUE } = {}) {
-    super(people, id); this.id = id; this.root = new THREE.Group(); this.bike = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.bike, this.body); const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }), paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.3, metalness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+    super(people, id); this.id = id; this.root = new THREE.Group(); this.bike = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.bike, this.body); const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }), paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.3, metalness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
     const add = (p, g, m = cloth) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; p.add(o); return o; };
     // --- bicycle ---
     const G = shapes(); this.mats = paint; this.frame = add(this.bike, painted(G.frame, rgb), paint); this.steerG = new THREE.Group(); const a = V(...BIKE.head1).sub(V(...BIKE.head0)).normalize(); this.steerAxis = a; this.steerG.position.set(...BIKE.head0); this.bike.add(this.steerG); this.rgb = rgb;

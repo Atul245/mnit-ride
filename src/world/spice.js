@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, Geo, M, hex } from './shared.js';
 import { textTexture } from './landmarks.js';
 import { ribbon, flatGround } from './ground.js';
+import { bevel, shiny } from './surface.js';
 
 const TAU = Math.PI * 2, CLAY = hex(0xc0705a), CREAM = hex(0xf1e6cf), GRAN = hex(0x565a61), GRAN2 = hex(0x484c53), SKIRT = hex(0xa9a69e), BLACK = hex(0x17181b);
 const rnd = (i) => { const q = Math.sin(i * 91.7 + 5.3) * 43758.5453; return q - Math.floor(q); };
@@ -51,7 +52,7 @@ export function buildSpice(scene, LM, col) {
   // the pool
   { const [x0, x1, z0, z1] = [119.5, 127.1, 165.2, 168.2], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0; for (const [x, z, w, d] of [[cx, z0, W + 0.36, 0.36], [cx, z1, W + 0.36, 0.36], [x0, cz, 0.36, D], [x1, cz, 0.36, D]]) R.box(x, 0, z, w, 0.4, d, 0, GRAN2, 1.2); wall(frame(cx, cz, 0), W + 0.36, D + 0.36, 0.5);
     const wm = std({ color: 0x46685a, roughness: 0.06, transparent: true, opacity: 0.86, envMapIntensity: 1.3 }); wm.customProgramCacheKey = () => 'spicepool'; wm.onBeforeCompile = (s) => { s.uniforms.uTime = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec2 vQ;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec2 e=vec2(sin(vQ.x*5.+uTime*1.3)+sin(vQ.y*9.-uTime*1.9+vQ.x*2.),sin(vQ.y*6.-uTime*1.5)+sin(vQ.x*8.+uTime*2.1))*.012; normal=normalize(normal+(viewMatrix*vec4(e.x,0.,e.y,0.)).xyz); }'); };
-    const g = new THREE.PlaneGeometry(W, D); g.rotateX(-Math.PI / 2); const o = mesh(g, wm, false); o.position.set(cx, 0.27, cz); o.renderOrder = 2; near.push(o); P.box(cx, 0.02, cz, W, 0.04, D, 0, hex(0x5e7f74), 2); }
+    shiny(wm); const g = new THREE.PlaneGeometry(W, D); g.rotateX(-Math.PI / 2); const o = mesh(g, wm, false); o.position.set(cx, 0.27, cz); o.renderOrder = 2; near.push(o); P.box(cx, 0.02, cz, W, 0.04, D, 0, hex(0x5e7f74), 2); }
 
   // ---------- black lamp posts on clay bases ----------
   const lamp = (x, z, y = 0, base = true) => { if (base) P.box(x, y, z, 0.46, 0.3, 0.46, 0, CLAY, 2); I.add(new THREE.CylinderGeometry(0.05, 0.06, 3.5, 10), M(x, y + 1.95, z), BLACK); I.add(new THREE.CylinderGeometry(0.34, 0.12, 0.2, 18), M(x, y + 3.72, z), BLACK); I.add(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 20), M(x, y + 3.84, z), BLACK); LT.add(new THREE.CylinderGeometry(0.31, 0.31, 0.03, 18), M(x, y + 3.8, z)); col.post(x, z, 0.24, y + 4); warm.push([x, y + 3.6, z]); }, LT = new Geo(false);
@@ -73,6 +74,6 @@ export function buildSpice(scene, LM, col) {
 
   // ---------- put it together ----------
   const slab = textTexture(256, 256, (c, W, H) => { c.fillStyle = '#d9dade'; c.fillRect(0, 0, W, H); for (let i = 0; i < 5200; i++) { const v = 150 + rnd(i) * 105; c.fillStyle = `rgba(${v},${v},${v + 6},.5)`; c.fillRect(rnd(i + 0.3) * W, rnd(i + 0.7) * H, 2, 2); } c.fillStyle = 'rgba(20,22,26,.55)'; c.fillRect(0, 0, W, 2); c.fillRect(0, 0, 2, H); }); slab.wrapS = slab.wrapT = THREE.RepeatWrapping;
-  const glow = std({ color: 0xf3ead8, emissive: 0xffe2b0, emissiveIntensity: 0, roughness: 0.5 }); mesh(P.build(), mt.plain); mesh(R.build(), std({ map: slab, vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 })); mesh(I.build(), std({ vertexColors: true, roughness: 0.5, metalness: 0.35 })); near.push(mesh(K.build(), lit, false)); mesh(LT.build(), glow, false);
+  const glow = std({ color: 0xf3ead8, emissive: 0xffe2b0, emissiveIntensity: 0, roughness: 0.5 }); mesh(P.build(), mt.plain); mesh(R.build(), bevel(shiny(std({ map: slab, vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 })), 0.03)); mesh(I.build(), bevel(shiny(std({ vertexColors: true, roughness: 0.5, metalness: 0.35 })), 0.012)); near.push(mesh(K.build(), lit, false)); mesh(LT.build(), glow, false);
   return { seats, night(n) { glow.emissiveIntensity = n * 2.8; lit.emissiveIntensity = 0.12 + n * 0.75; }, update(p) { const d = Math.hypot(p.x - 125, p.z - 175); grp.visible = d < 560; for (const o of near) o.visible = d < 170; } };
 }

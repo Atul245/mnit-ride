@@ -57,8 +57,9 @@ export function wall(b, n, dt) {
 // Two bodies: momentum is exchanged through one impulse along the contact normal (pointing from the other body to this one).
 export function exchange(b, m, o, e = 0.18) { const rv = (b.vx - o.v[0]) * o.n[0] + (b.vz - o.v[1]) * o.n[1]; if (rv >= 0) return 0; const j = (-(1 + e) * rv) / (1 / m + 1 / o.m); b.vx += (o.n[0] * j) / m; b.vz += (o.n[1] * j) / m; o.dv = [(-o.n[0] * j) / o.m, (-o.n[1] * j) / o.m]; b.hit = Math.max(b.hit, -rv); return -rv; }
 // Up and down: free fall under g unless the ground is in the way; humps can throw the wheels off the road.
-export function vertical(b, dt, h0, h1, env) {
-  if (b.air === 0) { const vg = clamp((h1 - h0) / dt, -3.2, 3.2), free = b.y + b.vy * dt - 0.5 * G * dt * dt; if (free <= h1 + 1e-6 || Math.abs(h1 - h0) > 0.3) { b.susV -= (vg - b.vy) * 0.6; b.y = h1; b.vy = vg; } else { b.y = free; b.vy -= G * dt; if (b.y - h1 > 0.012) b.air = dt; } }
+// On foot a stair is climbed without a hop; wheels are thrown up a little by a kerb.
+export function vertical(b, dt, h0, h1, env, foot = false) {
+  if (b.air === 0) { const vg = foot && h1 - h0 > 0.02 ? 0 : clamp((h1 - h0) / dt, -3.2, 3.2), free = b.y + b.vy * dt - 0.5 * G * dt * dt; if (free <= h1 + 1e-6 || Math.abs(h1 - h0) > 0.3) { b.susV -= (vg - b.vy) * 0.6; b.y = h1; b.vy = vg; } else { b.y = free; b.vy -= G * dt; if (b.y - h1 > 0.012) b.air = dt; } }
   else { b.y += b.vy * dt - 0.5 * G * dt * dt; b.vy -= G * dt; b.air += dt; if (b.y <= h1) { const imp = -b.vy; b.y = h1; b.vy = 0; b.airT = b.air; b.air = 0; b.susV -= Math.min(imp, 5) * 0.75; b.land = imp; if (imp > 7.5) topple(b, 1); } }
   b.susV += (-b.sus * 620 - b.susV * 24) * dt; b.sus = clamp(b.sus + b.susV * dt, -0.09, 0.06);
 }
@@ -68,7 +69,7 @@ export const jumpSpeed = (h) => Math.sqrt(2 * G * h);
 // Walking and running: the feet can push only as hard as they grip.
 export function stepWalk(b, dt, u, env) {
   const mu = grip(env.soft(b.x, b.z) > 0.6, env.wet), onG = b.air === 0, want = [u.dx * u.v, u.dz * u.v], ax = want[0] - b.vx, az = want[1] - b.vz, a = Math.hypot(ax, az), lim = onG ? Math.min(0.55, mu) * G * dt : 0.6 * dt; b.mu = mu; if (a > 1e-5) { const k = Math.min(1, lim / a); b.vx += ax * k; b.vz += az * k; }
-  const h0 = env.height(b.x, b.z, b.y); b.x += b.vx * dt; b.z += b.vz * dt; const n = env.collide(b); if (n) { const vn = b.vx * n[0] + b.vz * n[1]; if (vn < 0) { b.vx -= vn * n[0]; b.vz -= vn * n[1]; } } vertical(b, dt, h0, env.height(b.x, b.z, b.y), env); b.odo += Math.hypot(b.vx, b.vz) * dt;
+  const h0 = env.height(b.x, b.z, b.y); b.x += b.vx * dt; b.z += b.vz * dt; const n = env.collide(b); if (n) { const vn = b.vx * n[0] + b.vz * n[1]; if (vn < 0) { b.vx -= vn * n[0]; b.vz -= vn * n[1]; } } vertical(b, dt, h0, env.height(b.x, b.z, b.y), env, true); b.odo += Math.hypot(b.vx, b.vz) * dt;
 }
 
 // A loose ball or light object: gravity, drag, bounce, rolling with spin, and pushes from anyone who runs into it.

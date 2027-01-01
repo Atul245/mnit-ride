@@ -16,14 +16,15 @@ export class Player {
     this.decks.forEach((d) => { for (let i = 1; i < d.l.length; i++) { const [ax, az] = d.l[i - 1], [bx, bz] = d.l[i], L = Math.hypot(bx - ax, bz - az), h = (deckHeight(az) + deckHeight(bz)) / 2; if (h < 0.3) continue; for (const s of [-1, 1]) { if (d.skip[s < 0 ? 0 : 1][i]) continue; const nx = (-(bz - az) / L) * (d.w / 2) * s, nz = ((bx - ax) / L) * (d.w / 2) * s; col.seg(ax + nx, az + nz, bx + nx, bz + nz, h + 0.8, h < 2.6 ? -9 : h - 1.1); } if (h > 3.4 && i % 4 === 0) col.post(ax, az, 1.2, h - 1.3); } });
   }
   get yaw() { return this.b.yaw; } get isSoft() { return !!this.b.soft; } get lean() { return this.b.lean; } get air() { return this.b.air; }
-  place(x, z, yaw) { const b = this.b; Object.assign(b, body(x, 0, z, yaw)); b.y = this.floor(x, z, 0.5); this.col.resolve(b, 0.5, b.y + 0.3); this.lx = this.ly = 0; this.snap = true; this.v = 0; this.sync(); }
+  // Put down on top of a stage or steps, never under them.
+  place(x, z, yaw) { const b = this.b; Object.assign(b, body(x, 0, z, yaw)); b.y = this.floor(x, z, x < -735 ? 0.5 : 2.6); this.col.resolve(b, 0.5, b.y + 0.3); this.lx = this.ly = 0; this.snap = true; this.v = 0; this.sync(); }
   // Ground, flyover decks and low platforms. y is the current height, so you can pass under a deck or ride on it.
   base(x, z, y) {
     let h = groundHeight(x, z);
     if (x < -735) for (const d of this.decks) for (let i = 1; i < d.l.length; i++) { const [ax, az] = d.l[i - 1], [bx, bz] = d.l[i], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1), q = Math.hypot(x - ax - dx * t, z - az - dz * t); if (q < d.w / 2 + 0.2) { const k = deckHeight(az + dz * t) + 0.06; if (y > k - 1.3 && k > h) h = k; } } return h;
   }
   floor(x, z, y) {
-    let h = this.base(x, z, y); for (const p of this.platforms) { if (p.y <= h || y < p.y - 0.35) continue; if (p.c ? Math.hypot(x - p.c[0], z - p.c[1]) < p.r : inPoly(p.poly, x, z)) h = p.y; } return h;
+    let h = this.base(x, z, y); for (const p of this.platforms) { const q = (p.bb ||= bounds(p)); if (p.y <= h || x < q[0] || x > q[1] || z < q[2] || z > q[3]) continue; const Y = p.at ? p.at(x, z) : p.y; if (Y <= h || y < Y - 0.35) continue; if (p.c ? Math.hypot(x - p.c[0], z - p.c[1]) < p.r : inPoly(p.poly, x, z)) h = Y; } return h; // at: a ramp, whose height changes along it
   }
   hump(x, z) { const cx = Math.floor(x / 12), cz = Math.floor(z / 12); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const h of this.hg.get(`${cx + i},${cz + j}`) || []) { const dx = x - h[0], dz = z - h[1], u = dx * h[2] + dz * h[3], v = dx * -h[3] + dz * h[2]; if (Math.abs(u) < 0.95 && Math.abs(v) < h[4]) return HUMP * Math.cos(((u / 0.95) * Math.PI) / 2) ** 2; } return 0; }
   wheels(x, z, y) { if (!this.bike) return this.floor(x, z, y) + this.hump(x, z); const s = Math.sin(this.b.yaw) * 0.52, c = Math.cos(this.b.yaw) * 0.52, f = this.floor(x - s, z - c, y) + this.hump(x - s, z - c), r = this.floor(x + s, z + c, y) + this.hump(x + s, z + c); this.hf = f; this.hr = r; return (f + r) / 2; }
@@ -82,4 +83,5 @@ const C = Math.cos(b.yaw), S = Math.sin(b.yaw), at = (a, d) => [b.x + a * C + d 
   }
 }
 const EYE = new THREE.Vector3(0, 0.04, 0.33), EYF = new THREE.Vector3(0, 0, 0);
+const bounds = (p) => (p.c ? [p.c[0] - p.r, p.c[0] + p.r, p.c[1] - p.r, p.c[1] + p.r] : p.poly.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9]));
 export function inPoly(p, x, z) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }

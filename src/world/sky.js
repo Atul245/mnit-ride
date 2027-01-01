@@ -3,11 +3,6 @@ import * as THREE from 'three';
 import { U, quality, clamp, lerp, smooth } from './shared.js';
 import { sunAt, moonAt } from './live.js';
 
-// Softer sun shadows: twice the usual samples, so the blurred edge has no visible grain. Falls back to the library's own if its code ever changes.
-export function smoothShadows() {
-  const k = 'shadowmap_pars_fragment', c = THREE.ShaderChunk[k], a = c.indexOf('shadow = (\n\t\t\t\t\ttexture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 0, 5, phi )'), b = c.indexOf(') * 0.2;', a); if (a < 0 || b < 0) return false;
-  THREE.ShaderChunk[k] = `${c.slice(0, a)}shadow = 0.0; for ( int i = 0; i < 12; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 12, phi ) * radius, shadowCoord.z ) ); shadow /= 12.0;${c.slice(b + 8)}`; return true;
-}
 const R0 = 6360, R1 = 6460, BR = [5.802e-3, 13.558e-3, 33.1e-3], BO = [0.65e-3, 1.881e-3, 0.085e-3], D2R = Math.PI / 180;
 const NX = 48, NY = 40, HF = THREE.DataUtils.toHalfFloat;
 const dens = (h) => [Math.exp(-h / 8), Math.exp(-h / 1.2), Math.max(0, 1 - Math.abs(h - 25) / 15)];

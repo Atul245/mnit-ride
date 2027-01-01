@@ -1,7 +1,8 @@
-// Hand-modelled pieces: the new main gate, VLTC front, Prabha Bhawan drum, theatre, tower, roundabouts, gates and walls.
+// Hand-modelled pieces: the new main gate, Prabha Bhawan drum, tower, roundabouts, gates and walls. VLTC and the theatre have files of their own.
 import * as THREE from 'three';
 import { U, tex, Geo, M, pts, hex, quality } from './shared.js';
-import { flatGround, ribbon } from './ground.js';
+import { surface, bevel, shiny } from './surface.js';
+import { flatGround } from './ground.js';
 
 const TAU = Math.PI * 2, INS = new THREE.CylinderGeometry(0.05, 0.07, 0.16, 6);
 export function textTexture(w, h, draw) {
@@ -30,6 +31,7 @@ export function buildLandmarks(scene, w, B, col) {
     glass: std({ color: 0x2c4a60, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.5 }),
     gold: std({ color: 0xc08a2a, roughness: 0.38, metalness: 0.6 }),
   };
+  bevel(surface(mat.sand, 'sandstone', { rep: 0.36 }), 0.04); bevel(surface(mat.stone, 'rubble', { rep: 0.34 }), 0.045); bevel(surface(mat.plain, 'plaster', { rep: 0.4, bump: 0.7 }), 0.03); bevel(shiny(mat.metal), 0.02); shiny(mat.glass); shiny(mat.gold);
   const G = { sand: new Geo(), stone: new Geo(), plain: new Geo(), metal: new Geo(), glass: new Geo(false), gold: new Geo(false) };
   const mesh = (g, m, sh = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sh; o.receiveShadow = true; grp.add(o); return o; };
   const cream = hex(0xf0ddb8), pink = hex(0xe2b494), white = hex(0xf1efe9), slate = hex(0x5d646c), W1 = [1, 1, 1];
@@ -101,24 +103,6 @@ export function buildLandmarks(scene, w, B, col) {
       if (i) { const p = L[i - 1], d = Math.hypot(x - p[0], z - p[1]); for (const [y, e] of [[8.3, 0.78], [8.3, -0.78], [7.6, 0.52], [7.6, -0.52]]) { let a = null; for (let k = 0; k <= 8; k++) { const t = k / 8, v = [p[0] + (x - p[0]) * t + Math.sin(ry) * e, y - d * 0.022 * 4 * t * (1 - t), p[1] + (z - p[1]) * t + Math.cos(ry) * e]; if (a) wires.push(...a, ...v); a = v; } } } }); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); grp.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1d1f }))); }
 
-  // ---------- VLTC: portico, statue, towers, solar roof ----------
-  { const b = B.info.get('w1421920109'), H = b.H, [vx, vz] = at0('w1421920109'), f = frame(64 + vx, -104.4 + vz, 13.2), brick = hex(0x8c3f30), sand = hex(0xe0cba6); // front faces local -z
-    const at = (a, y, z, W, h, D, c, k = 'plain') => fbox(G[k], f, a, y, z, W, h, D, c);
-    at(0, H - 3.4, -5.6, 27, 1.5, 12.6, brick); at(0, H - 1.9, -5.6, 28, 0.4, 13.4, sand); at(0, H - 3.8, -5.6, 27.6, 0.4, 13, sand);
-    for (const s of [-1, 1]) { for (const a of [5.2, 11.6]) for (const z of [-3, -10.9]) { for (const q of [-0.55, 0.55]) at(s * a + q, 0, z, 0.62, H - 3.8, 0.62, white); at(s * a, 0, z, 2.2, 1.0, 1.2, sand); const [x, y] = f.p(s * a, z); col.post(x, y, 1.05); } at(s * 15.8, 0, -1.6, 4.4, H + 1.6, 4, brick); at(s * 15.8, H + 1.6, -1.6, 5, 0.5, 4.6, sand); solidBox(f, s * 15.8, -1.6, 4.4, 4, 20); }
-    const gb = new THREE.Shape(); gb.moveTo(-14, 0); gb.lineTo(0, 3); gb.lineTo(14, 0); G.plain.add(ex(gb, 0.7), f.at(0, H - 1.5, -11.8), brick);
-    const t = textTexture(2048, 150, (c, W, h) => { c.fillStyle = '#8c3f30'; c.fillRect(0, 0, W, h); c.fillStyle = '#f4e4c4'; c.textAlign = 'center'; c.textBaseline = 'middle'; fit(c, 'VIVEKANANDA LECTURE THEATRE COMPLEX', W - 120, 104, '700 $px Hind, Arial, sans-serif'); c.fillText('VIVEKANANDA LECTURE THEATRE COMPLEX', W / 2, h / 2 + 6); });
-    const o = mesh(new THREE.PlaneGeometry(20, 1.46), std({ map: t, roughness: 0.7 }), false); o.applyMatrix4(f.at(0, H - 2.64, -11.93, Math.PI));
-    G.glass.add(new THREE.BoxGeometry(18, H - 4.6, 0.2), f.at(0, (H - 4.6) / 2 + 0.3, -0.35)); for (let i = -4; i <= 4; i++) at(i * 2.2, 0.3, -0.5, 0.14, H - 4.6, 0.14, white); for (const y of [3.4, 6.8, 10]) at(0, y, -0.5, 18, 0.16, 0.14, white);
-    for (let i = 0; i < 3; i++) at(0, 0, -1.6 + i * 0.35, 19, 0.15 * (i + 1), 2.6 - i * 0.7, sand);
-    // robed figure under a small canopy on the island
-    const s = frame(67, -122.8, 13.2), sb = (a, y, z, W, h, D, c) => fbox(G.plain, s, a, y, z, W, h, D, c);
-    sb(0, 0, 0, 5.4, 0.35, 5.4, sand); sb(0, 0.35, 0, 3.2, 1.7, 3.2, brick); sb(0, 2.05, 0, 3.5, 0.18, 3.5, sand); for (const i of [-1, 1]) for (const j of [-1, 1]) sb(i * 1.4, 2.2, j * 1.4, 0.2, 3, 0.2, white); sb(0, 5.2, 0, 3.5, 0.22, 3.5, white); const pyr = new THREE.ConeGeometry(2.3, 1.3, 4); G.plain.add(pyr, s.at(0, 6.05, 0, Math.PI / 4), white); { const [x, z] = s.p(0, 0); col.post(x, z, 2.6); }
-    const robe = new THREE.LatheGeometry([[0.44, 0], [0.38, 0.5], [0.33, 1.1], [0.36, 1.5], [0.27, 1.74], [0.1, 1.84]].map((p) => new THREE.Vector2(...p)), 16); G.gold.add(robe, s.at(0, 2.23, 0)); G.gold.add(new THREE.SphereGeometry(0.17, 14, 10), s.at(0, 4.23, 0)); G.gold.add(new THREE.SphereGeometry(0.21, 14, 8, 0, TAU, 0, 1.7), s.at(0, 4.29, 0));
-    // round corner towers
-    for (const [x, z] of [[-47.5 + vx, -52.6 + vz], [126.6 + vx, -15.2 + vz]]) { G.plain.add(new THREE.CylinderGeometry(8.2, 8.2, H + 0.8, 28, 1, true), M(x, (H + 0.8) / 2, z), brick); for (let k = 0; k < 4; k++) { G.plain.add(new THREE.CylinderGeometry(8.32, 8.32, 0.55, 28, 1, true), M(x, k * 4.2 + 3.95, z), sand); for (let i = 0; i < 12; i++) { const q = (i / 12) * TAU; G.glass.add(new THREE.BoxGeometry(1.5, 1.9, 0.16), M(x + Math.cos(q) * 8.2, k * 4.2 + 2.1, z + Math.sin(q) * 8.2, 0, Math.PI / 2 - q)); } } G.plain.add(new THREE.CylinderGeometry(8.5, 8.5, 0.5, 28), M(x, H + 1, z), sand); }
-  }
-
   // ---------- Prabha Bhawan: curved glass drum, porch, flag ----------
   { const b = B.info.get('w1066413482'), H = b.H, [px, pz] = at0('w1066413482'), f = frame(-321 + px, -149 + pz, 99.8); // local +x runs along the front, -z faces east
     const R = 15, cz = 10.5, arc = (r, h, y, th = 1.5) => { const g = new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI - th / 2, th); return [g, f.at(0, y + h / 2, cz)]; };
@@ -143,14 +127,6 @@ export function buildLandmarks(scene, w, B, col) {
 
   // ---------- water tower ----------
   { const x = -202.2, z = -245.7, c = hex(0xdcd8cd); for (let i = 0; i < 8; i++) { const t = (i / 8) * TAU; G.plain.add(new THREE.CylinderGeometry(0.42, 0.5, 21, 8), M(x + Math.cos(t) * 6, 10.5, z + Math.sin(t) * 6), c); } for (const y of [6, 12.5]) G.plain.add(new THREE.TorusGeometry(6, 0.26, 6, 24), M(x, y, z, Math.PI / 2), c); G.plain.add(new THREE.CylinderGeometry(1.1, 1.1, 21, 14), M(x, 10.5, z), c); G.plain.add(new THREE.CylinderGeometry(8, 6.6, 1.4, 28), M(x, 21.5, z), c); G.plain.add(new THREE.CylinderGeometry(8, 8, 5.4, 28), M(x, 24.9, z), c); G.plain.add(new THREE.SphereGeometry(8.1, 28, 8, 0, TAU, 0, 0.9), M(x, 22.7, z, 0, 0, 0, 1.28, 1, 1.28).multiply(M(0, 0, 0)), c); col.post(x, z, 6.6); }
-
-  // ---------- open air theatre: roofed red stage, lawn with curved brick paths ----------
-  { const T = (px, py) => [-218.5 + (px - 640) * 0.2153, 77.4 + (py - 400) * 0.2153], O = [[765, 460], [765, 350], [775, 335], [885, 347], [918, 405], [893, 430], [886, 452], [868, 472], [820, 498]].map((p) => T(...p)), red = hex(0xa94438), H = 0.6;
-    const poly = (y, up, c, k) => { const sh = new THREE.ShapeGeometry(new THREE.Shape(O.map(([a, b]) => new THREE.Vector2(a, -b)))); sh.rotateX(-Math.PI / 2); if (!up) { const q = sh.index.array; for (let i = 0; i < q.length; i += 3) [q[i], q[i + 1]] = [q[i + 1], q[i]]; const n = sh.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, -1, 0); } G[k].add(sh, M(0, y, 0), c); };
-    poly(H, true, hex(0x9c5546), 'plain'); poly(6.55, true, red, 'metal'); poly(6.2, false, hex(0xcfc8ba), 'plain'); platforms.push({ poly: O, y: H });
-    O.forEach((p, i) => { const q = O[(i + 1) % O.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), ry = Math.atan2(-(q[1] - p[1]), q[0] - p[0]), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; G.plain.box(mx, 0, mz, L + 0.1, H, 0.25, ry, cream); G.plain.box(mx, 6.1, mz, L + 0.2, 0.62, 0.3, ry, hex(0xe9dfcc)); col.seg(p[0], p[1], q[0], q[1], H - 0.02); if (i < 3) { G.plain.box(mx, H, mz, L, 5.6, 0.3, ry, hex(0xead9ba)); G.plain.box(mx, H, mz, L + 0.1, 1.1, 0.42, ry, hex(0xa65a48)); const np = Math.max(1, Math.round(L / 3.6)); for (let k = 0; k <= np; k++) { const u = k / np; G.plain.box(p[0] + (q[0] - p[0]) * u, H, p[1] + (q[1] - p[1]) * u, 0.42, 5.5, 0.5, ry, cream); } col.seg(p[0], p[1], q[0], q[1], 6); } const cx = p[0] + (-176 - p[0]) * 0.04, cz = p[1] + (81 - p[1]) * 0.04; G.plain.add(new THREE.CylinderGeometry(0.28, 0.32, 5.7, 12), M(cx, H + 2.8, cz), cream); col.post(cx, cz, 0.34, 7); });
-    const C = [-177.6, 81.7], pg = new Geo(), arc = (r, a0, a1, wd) => { const n = Math.ceil((r * (a1 - a0)) / 2), l = []; for (let i = 0; i <= n; i++) { const t = a0 + ((a1 - a0) * i) / n; l.push([C[0] + Math.cos(t) * r, C[1] + Math.sin(t) * r]); } ribbon(pg, l, wd, 0.03, 1.7, W1); }; arc(34, -0.12, 1.22, 2); arc(62, 0.02, 1.2, 2.2); arc(24, 0.1, 1.1, 1.6); ribbon(pg, [[-157, 78], [-144, 82], [-128, 88], [-112, 98], [-92, 108], [-66, 116]], 2, 0.031, 1.7, W1); ribbon(pg, [[-166, 101], [-158, 116], [-148, 138]], 1.8, 0.031, 1.7, W1);
-    const pm = flatGround(std({ map: tex('paver'), color: 0xc98a72, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); mesh(pg.build(), pm, false).renderOrder = 1; }
 
   // ---------- small painted island by the Pratap Sthal crossing (Piya Milan Chowk is in shops.js) ----------
   { const g = new THREE.RingGeometry(1.5, 2.1, 40); g.rotateX(-Math.PI / 2); for (const [x, z] of [[-208.3, 39.4]]) { G.plain.add(g, M(x, 0.05, z), white); G.plain.add(new THREE.CylinderGeometry(1.0, 1.5, 0.12, 28), M(x, 0.08, z), hex(0xd9d3c4)); platforms.push({ c: [x, z], r: 1.25, y: 0.13 }); } }
