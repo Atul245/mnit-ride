@@ -157,7 +157,7 @@ for i_,parts in FIX['split'].items():
                 if k_.area>12: B.append(dict(q,i=i_+('_b' if n_ else ''),p=k_,s=st_,f=fl_,fh=None))
 for i_,c_ in FIX['carve'].items():                       # halls and courtyards you can walk into
     for q in [v for v in B if v['i']==i_]:
-        B.remove(q); rest=Polygon(q['p'].exterior).difference(unary_union([Polygon(g).buffer(0) for g in c_['open']]))
+        B.remove(q); rest=Polygon(c_['ring'] if 'ring' in c_ else q['p'].exterior).buffer(0).difference(unary_union([Polygon(g).buffer(0) for g in c_['open']]))
         for l_ in c_['low']: g_=rest.intersection(Polygon(l_['g'])); rest=rest.difference(Polygon(l_['g'])); B+=[dict(q,p=k_.simplify(.1),f=l_['f']) for k_ in polys(g_) if k_.area>12]
         B+=[dict(q,p=k_.simplify(.1)) for k_ in polys(rest) if k_.area>12]; print('carved',i_,[(round(v['p'].area),v['f'],len(v['p'].interiors)) for v in B if v['i']==i_])
 for x in FIX['cut']:            # courtyards seen on satellite that the outlines miss

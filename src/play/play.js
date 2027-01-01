@@ -1,6 +1,6 @@
 // Points, prompts, games, jobs and the story: everything you can do besides riding around.
 import * as THREE from 'three';
-import { clamp, Geo, M, hex } from '../world/shared.js';
+import { U, clamp, Geo, M, hex } from '../world/shared.js';
 import { textTexture } from '../world/landmarks.js';
 import { WHO } from './cast.js';
 import { Court, HOURS } from './matches.js';
@@ -20,6 +20,17 @@ const GAMES = [
   { k: 'tennis', n: 'Tennis', d: 'One game against Ritu on the lawn tennis courts.', foe: 'ritu', courts: 'tennis', by: 'tennis', place: 'tennis', best: (v) => `${v} shot rally` },
   { k: 'basket', n: 'Basketball', d: 'Score 20 points in 60 seconds, with Ujjwal in your way.', foe: 'mini', courts: 'basket', by: 'basket', place: 'basketball', best: (v) => `${v} points` },
 ];
+// A yellow circle on the ground at every court and field with a game. Step or ride into it and the games played there open.
+const RINGS = [
+  { t: 'football', n: 'Football ground', x: 92.4, z: 270.6, r: 2.3, d: 'FOOTBALL' },
+  { t: 'cricket', n: 'Cricket ground', x: 72.7, z: 244.2, r: 2, d: 'CRICKET' },
+  { t: 'tennis', n: 'Lawn tennis courts', x: 109.2, z: 234.2, r: 1.8, d: 'TENNIS' },
+  { t: 'volley', n: 'Volleyball courts', x: 16.6, z: 81.6, r: 2, d: 'VOLLEYBALL' },
+  { t: 'basket', n: 'Basketball courts', x: 76.6, z: 68, r: 2, d: 'BASKETBALL' },
+  { t: 'basket', n: 'Basketball courts, Aurobindo', x: 649.2, z: 54, r: 1.8, d: 'BASKETBALL' },
+  { t: 'kabaddi', n: 'Kabaddi courts', x: 200.8, z: 257, r: 1.7, d: 'KABADDI' },
+];
+const DO = { football: 'Take penalties', keeper: 'Be the goalkeeper', sprint: 'Run the 80 metre sprint' };
 const KIT = { ...SPORT, ...SPORT2 }, gameOf = (k) => GAMES.find((g) => g.k === k);
 const hrs = (t) => HOURS[t].map(([a, b]) => { const f = (h) => `${Math.floor(h % 12) || 12}${h % 1 ? `:${String(Math.round((h % 1) * 60)).padStart(2, '0')}` : ''}${h < 12 ? ' am' : ' pm'}`; return `${f(a)} to ${f(b)}`; }).join(', ');
 
@@ -28,7 +39,7 @@ const AREA = { lawn: [[-467, 30], [-433, 37], [-447, 92], [-481, 86]] }; // the 
 const IDLE = { x: 0, y: 0, hold: false, press: false, release: false };
 export class Play {
   constructor(c) {
-    Object.assign(this, c); const s = this.store.get('play', {}); this.s = { pts: 0, best: {}, story: 0, won: {}, who: 'atul', done: {}, ...s }; this.spots = Object.fromEntries(Object.entries(this.world.spots).map(([k, v]) => [k, [v[0] / 10, v[1] / 10, v[2]]])); { const v = this.places.find((p) => p.id === 'h14'); if (v) v.gate = this.spots.vinodini; } /* its road gate is far from the building */ this.courts = this.world.courts.map((q, i) => ({ q, i, ct: new Court(q) })); this.ctl = null; this.run = null; this.talk = null; this.freeze = 0; this.pt = 0; this.beams = []; this.markers(); this.sparks = null; this.shown = this.s.pts;
+    Object.assign(this, c); const s = this.store.get('play', {}); this.s = { pts: 0, best: {}, story: 0, won: {}, who: 'atul', done: {}, ...s }; this.spots = Object.fromEntries(Object.entries(this.world.spots).map(([k, v]) => [k, [v[0] / 10, v[1] / 10, v[2]]])); { const v = this.places.find((p) => p.id === 'h14'); if (v) v.gate = this.spots.vinodini; } /* its road gate is far from the building */ this.courts = this.world.courts.map((q, i) => ({ q, i, ct: new Court(q) })); this.ctl = null; this.run = null; this.talk = null; this.freeze = 0; this.pt = 0; this.beams = []; this.markers(); this.rings = this.circles(); this.inRing = null; this.sparks = null; this.shown = this.s.pts;
     $('tx').onclick = () => this.next(); $('act').onclick = () => this.doAct(); $('gq').onclick = () => this.quit(); $('bplay').onclick = () => this.dialog(); this.drawPts();
     this.hud = { open: (...a) => this.gameUi(...a), say: (t, s) => { if (this.intro) return; $('gm').textContent = t; this.gmT = s; }, score: (h) => this.score(h), hint: (h) => this.hint(h), bar: (...a) => this.bar(...a), label: (k, t) => { const e = $(k === 'b' ? 'gb' : 'ga').lastChild; if (e.textContent !== t) e.textContent = t; } }; $('cok').onclick = () => this.next(); this.pads(); const cv = $('view'); cv.addEventListener('pointerdown', (e) => { if (this.ctl && e.button === 0 && e.pointerType === 'mouse') this.mouse = true; if (this.talk && e.button === 0) this.next(); }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { this.mouse = false; });
   }
@@ -52,6 +63,28 @@ export class Play {
   }
   mark(x, z, r = 1.6, h = 16) { const o = new THREE.Group(), y = this.player.floor(x, z, 0.5); const b = new THREE.Mesh(this.beamG, this.beamM), q = new THREE.Mesh(this.ringG, this.ringM); b.scale.set(r * 0.72, h, r * 0.72); q.scale.setScalar(r); q.position.y = 0.07; b.renderOrder = 6; o.add(b, q); o.position.set(x, y, z); this.scene.add(o); const e = { o, x, z, q, r }; this.beams.push(e); return e; }
   unmark(e) { if (e) { this.scene.remove(e.o); this.beams = this.beams.filter((q) => q !== e); } else { this.beams.forEach((q) => this.scene.remove(q.o)); this.beams = []; } }
+
+  // ---------- the yellow circles at the grounds ----------
+  circles() {
+    return RINGS.map((c) => {
+      const t = textTexture(512, 512, (g) => { g.clearRect(0, 0, 512, 512); g.translate(256, 256); const q = g.createRadialGradient(0, 0, 60, 0, 0, 236); q.addColorStop(0, 'rgba(255,214,40,.10)'); q.addColorStop(0.8, 'rgba(255,206,30,.30)'); q.addColorStop(1, 'rgba(255,206,30,.55)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 236, 0, 7); g.fill(); g.strokeStyle = '#ffd21f'; g.lineWidth = 22; g.beginPath(); g.arc(0, 0, 238, 0, 7); g.stroke(); g.fillStyle = '#ffdb3a'; g.strokeStyle = 'rgba(90,60,0,.55)'; g.lineWidth = 7; g.lineJoin = 'round'; g.font = '700 50px Khand, Hind, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [w, a0] of [[c.d, 0], ['PLAY', Math.PI]]) { const k = 0.185, n = w.length; [...w].forEach((ch, i) => { g.save(); g.rotate(a0 + (i - (n - 1) / 2) * k); g.translate(0, -188); g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0); g.restore(); }); } });
+      const o = new THREE.Group(), disc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14, fog: false })), b = new THREE.Mesh(this.beamG, (this.haloM ||= Object.assign(this.beamM.clone(), { opacity: 0.3 })));
+      disc.scale.setScalar(c.r); disc.position.y = 0.08; disc.renderOrder = 5; b.scale.set(c.r * 0.96, 1.7, c.r * 0.96); b.renderOrder = 6; o.add(disc, b); o.position.set(c.x, this.player.floor(c.x, c.z, 0.5), c.z); this.scene.add(o); return { ...c, o, disc, b };
+    });
+  }
+  ringStep(t) {
+    const P = this.player, p = P.pos, show = !this.ctl && !this.shoot && !this.orbit && !this.run; let on = null;
+    for (const c of this.rings) { const d = dist2(p.x, p.z, c.x, c.z); c.o.visible = show && d < 300; if (d < c.r) on = c; if (!c.o.visible) continue; const k = 1 + Math.sin(t * 2.6) * 0.035; c.disc.scale.setScalar(c.r * k); c.disc.rotation.y = t * 0.22; c.b.scale.y = 1.7 + Math.sin(t * 2.6) * 0.3; if (d < 60) U.ring.value.set(c.x, c.z, c.r + 0.15); }
+    if (!show) U.ring.value.z = -1;
+    if (this.ctl || on === this.inRing) return; this.inRing = on; // once each time you come in; it opens again only after you have left the circle
+    if (on && show && !this.talk && P.enabled && $('res').hidden && !this.sat) { P.b.vx = P.b.vz = 0; P.v = 0; this.sound.hit('pick', 0.6); this.ringCard(on); }
+  }
+  // The games of one ground, to choose from.
+  ringCard(c) {
+    const p = this.player.pos, L = GAMES.filter((g) => g.courts === c.t), q = this.courts.filter((e) => e.q.t === c.t).sort((a, b) => dist2(a.q.x, a.q.z, p.x, p.z) - dist2(b.q.x, b.q.z, p.x, p.z))[0];
+    this.card(c.n, L.length > 1 ? 'What shall we play?' : 'Shall we play?', 0, [...L.map((g) => [DO[g.k] || `Play ${g.n.toLowerCase()}`, () => this.play(g, { court: q })]), ['Not now', null]]);
+    $('ri').replaceChildren(...L.map((g) => { const e = document.createElement('li'), b = document.createElement('b'); b.textContent = `${g.n}. `; e.append(b, g.d + (this.s.best[g.k] ? ` Your best: ${g.best(this.s.best[g.k])}.` : '')); return e; })); $('ri').hidden = false;
+  }
 
   // ---------- talking ----------
   say(lines, then, o = {}) {
@@ -84,6 +117,7 @@ export class Play {
     const P = this.player, p = P.pos, slow = Math.abs(P.v) < 3.4; if (this.talk || this.ctl || !P.enabled) return null; const R = this.run; if (R?.act) return R.act;
     if (!R && slow) for (const [k, c] of Object.entries(CHAT)) { const a = this.cast.get(k); if (a.mode !== 'stand') continue; const d = dist2(p.x, p.z, a.x, a.z); if (d < 3.4) { const m = STORY[this.s.story]; if (m && m.who && m.at === c.at && this.cast.get(m.who) === a) return { t: `Story: ${m.t}`, f: () => this.startStory(this.s.story) }; if (d < 2.8) return { t: `Talk to ${a.n}`, f: () => this.chat(k, c, a) }; } }
     if (!P.bike) { const c = P.nearCycle(); if (c && c.d < 2.3) return { k: 'F', t: c.q ? 'Take this cycle' : 'Get back on your cycle', f: () => P.toggleBike() }; }
+    if (!R && slow && this.inRing) { const c = this.inRing; return { t: 'Play here', f: () => this.ringCard(c) }; }
     if (!R && slow) { const c = this.nearGame(p); if (c) { const L = GAMES.filter((g) => g.courts === c.q.t); return L.length === 1 ? { t: `Play ${L[0].n.toLowerCase()}`, f: () => this.play(L[0], { court: c }) } : { t: 'Play here', f: () => this.card('What shall we play?', '', 0, [...L.map((g) => [g.n, () => this.play(g, { court: c })]), ['Not now', null]]) }; } }
     return null;
   }
@@ -239,7 +273,7 @@ export class Play {
   update(dt, t) {
     if (this.freeze > 0) this.freeze -= dt; const P = this.player; this.hour = this.life.hour; if (this.talk?.ring && (this.talk.ring += dt) > 1.7) { this.talk.ring = 0.01; this.sound.ring?.(); } if (this.shoot) this.camStep(dt); if (this.ctl) { if (this.intro) this.ctl.update(0, IDLE); else this.ctl.update(dt, this.input()); const c = this.ctl.ct.w(this.ctl.a.x, this.ctl.a.z); P.b.x = c[0]; P.b.z = c[1]; P.b.vx = P.b.vz = 0; P.b.y = 0; P.pos.set(c[0], 0, c[1]); P.v = 0; if (this.gmT > 0 && (this.gmT -= dt) <= 0) $('gm').textContent = ''; if (this.ctl.over) this.endGame(this.ctl.result); }
     if (this.sat) { const [x, z, h] = this.sat.s, o = P.rider.root; o.position.set(x, P.floor(x, z, 0.5), z); o.rotation.set(0, h, 0, 'YXZ'); P.rider.pose(dt, { bike: false, clip: 'sit', speed: 0, steer: 0, pedal: 0, sprint: false, air: 0, fall: 0, skid: false, tilt: 0, lookX: 0, lookY: 0, head: this.sat.turn }); }
-    this.now_ = (this.now_ || 0) + dt; P.film = !!this.talk; this.cast.update(dt, P, !this.ctl && !this.talk && !this.orbit && !this.shoot); this.back_(dt); if (this.subT > 0 && !this.talk && (this.subT -= dt) <= 0) this.sub_(); this.sparkStep(dt); for (const b of this.beams) { b.q.scale.setScalar(b.r * (1 + Math.sin(t * 3) * 0.05)); b.o.children[0].material.opacity = 0.42 + Math.sin(t * 2.2) * 0.08; }
+    this.ringStep(t); this.now_ = (this.now_ || 0) + dt; P.film = !!this.talk; this.cast.update(dt, P, !this.ctl && !this.talk && !this.orbit && !this.shoot); this.back_(dt); if (this.subT > 0 && !this.talk && (this.subT -= dt) <= 0) this.sub_(); this.sparkStep(dt); for (const b of this.beams) { b.q.scale.setScalar(b.r * (1 + Math.sin(t * 3) * 0.05)); b.o.children[0].material.opacity = 0.42 + Math.sin(t * 2.2) * 0.08; }
     if (this.talk) { if (!P.bike && !this.sat) { const n = this.talk.with && (this.talk.with === 'dl' ? this.dl : this.cast.get(this.talk.with)); if (n && !this.talk.phone) P.b.yaw += wrapPi(Math.atan2(P.b.x - n.x, P.b.z - n.z) - P.b.yaw) * Math.min(1, dt * 6); } } else if (this.run?.tick && !this.ctl && $('res').hidden) this.run.tick(dt, t);
     if ((this.pt -= dt) < 0) { this.pt = 0.12; this.settle(); const a = $('res').hidden && this.freeze <= 0 && !this.shoot ? this.offer() : null; if (a?.t !== this.cur?.t || a?.k !== this.cur?.k) { $('act').hidden = !a; if (a) { $('ak').textContent = a.k || 'E'; $('at').textContent = a.t; } } this.cur = a; }
   }

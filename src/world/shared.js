@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 export const U = {
+  ring: { value: new THREE.Vector3(0, 0, -1) }, // the yellow circle nearest to you: no grass grows through it
   time: { value: 0 },
   night: { value: 0 },
   sunDir: { value: new THREE.Vector3(0.5, 0.6, 0.2) },

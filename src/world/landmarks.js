@@ -103,24 +103,6 @@ export function buildLandmarks(scene, w, B, col) {
       if (i) { const p = L[i - 1], d = Math.hypot(x - p[0], z - p[1]); for (const [y, e] of [[8.3, 0.78], [8.3, -0.78], [7.6, 0.52], [7.6, -0.52]]) { let a = null; for (let k = 0; k <= 8; k++) { const t = k / 8, v = [p[0] + (x - p[0]) * t + Math.sin(ry) * e, y - d * 0.022 * 4 * t * (1 - t), p[1] + (z - p[1]) * t + Math.cos(ry) * e]; if (a) wires.push(...a, ...v); a = v; } } } }); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); grp.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1d1f }))); }
 
-  // ---------- Prabha Bhawan: curved glass drum, porch, flag ----------
-  { const b = B.info.get('w1066413482'), H = b.H, [px, pz] = at0('w1066413482'), f = frame(-321 + px, -149 + pz, 99.8); // local +x runs along the front, -z faces east
-    const R = 15, cz = 10.5, arc = (r, h, y, th = 1.5) => { const g = new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI - th / 2, th); return [g, f.at(0, y + h / 2, cz)]; };
-    G.glass.add(...arc(R, 4.1, H - 4.7, 1.62)); for (let i = 0; i <= 14; i++) { const t = Math.PI - 0.81 + (i / 14) * 1.62; G.metal.add(new THREE.BoxGeometry(0.09, 4.1, 0.16), f.at(Math.sin(t) * (R + 0.03), H - 2.65, cz + Math.cos(t) * (R + 0.03), t), white); }
-    for (const y of [H - 3.3, H - 2]) G.metal.add(...arc(R + 0.08, 0.08, y, 1.62), white); G.plain.add(...arc(R + 0.55, 1.15, H - 0.65, 1.7), hex(0xb9bcc0)); G.plain.add(...arc(R + 0.4, 0.9, H - 5.55, 1.68), hex(0xc6c8ca));
-    G.plain.add(new THREE.CylinderGeometry(R + 0.55, R + 0.55, 0.3, 40, 1, false, Math.PI - 0.85, 1.7), f.at(0, H + 0.45, cz), hex(0xaeb2b6)); G.plain.add(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 0.2, 40, 1, false, Math.PI - 0.84, 1.68), f.at(0, H - 5.5, cz), hex(0xc6c8ca));
-    G.glass.add(...arc(R - 2.4, H - 5.6, 0.2, 1.4)); for (const a of [-9, -4.4, 4.4, 9]) { const z = cz - Math.sqrt(R * R - a * a) + 0.7; G.plain.add(new THREE.CylinderGeometry(0.34, 0.34, H - 5.5, 14), f.at(a, (H - 5.5) / 2, z), white); const [x, y] = f.p(a, z); col.post(x, y, 0.4); }
-    for (const s of [-1, 1]) { fbox(G.stone, f, s * 14.2, 0, -0.9, 4.6, H + 0.4, 3.2, hex(0x9aa3ad)); solidBox(f, s * 14.2, -0.9, 4.6, 3.2, 12); }
-    { const q = []; for (let i = 0; i <= 10; i++) { const t = -0.78 + (i / 10) * 1.56; q.push(f.p(Math.sin(t) * (R - 2.4), cz - Math.cos(t) * (R - 2.4))); } for (let i = 1; i < q.length; i++) col.seg(...q[i - 1], ...q[i], 9); }
-    for (let i = 0; i < 4; i++) fbox(G.plain, f, 0, 0, -3.4 + i * 0.45, 17, 0.15 * (i + 1), 2.6 - i * 0.4, hex(0xb8b2a6));
-    const t = textTexture(1024, 120, (c, W, h) => { c.clearRect(0, 0, W, h); c.fillStyle = '#26415f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 84px Hind, Arial, sans-serif'; c.fillText('प्रभा भवन   PRABHA BHAWAN', W / 2, h / 2 + 4); });
-    const o = mesh(new THREE.PlaneGeometry(9.5, 1.1), std({ map: t, transparent: true, roughness: 0.6 }), false); o.applyMatrix4(f.at(0, H - 5.1, cz - R - 0.5, Math.PI));
-    const [fx, fz] = f.p(0, -22); flag(grp, G, fx, fz, 15, col);
-    // clipped hedge lettering on the front lawn
-    const FONT = { M: ['1...1', '11.11', '1.1.1', '1...1', '1...1'], N: ['1...1', '11..1', '1.1.1', '1..11', '1...1'], I: ['111', '.1.', '.1.', '.1.', '111'], T: ['11111', '..1..', '..1..', '..1..', '..1..'] }; let a = -9.2; const gr = hex(0x3c6a2c);
-    for (const ch of 'MNIT') { FONT[ch].forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') { const [x, z] = f.p(-(a + i * 0.86), -30.5 - (4 - j) * -0.86); G.plain.box(x, 0, z, 0.9, 0.62, 0.9, f.r, gr); } })); a += (FONT[ch][0].length + 1) * 0.86; }
-  }
-
   // ---------- library and canteen signs ----------
   const board = (txt, x, y, z, ry, W, Hh, bg, fg) => { const t = textTexture(1024, Math.round((1024 * Hh) / W), (c, w2, h) => { c.fillStyle = bg; c.fillRect(0, 0, w2, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = txt.split('\n'); L.forEach((s, i) => { fit(c, s, w2 - 70, (h / L.length) * 0.72, '700 $px Hind, Arial, sans-serif'); c.fillText(s, w2 / 2, (h * (i + 0.5)) / L.length + 4); }); }); const o = mesh(new THREE.PlaneGeometry(W, Hh), std({ map: t, roughness: 0.6 }), false); o.position.set(x, y, z); o.rotation.y = ry; };
   board('CENTRAL CANTEEN', -338.4 + at0('w361514403')[0], 4.4, -69.7 + at0('w361514403')[1], -0.27, 8, 1, '#efe9da', '#4a3a26');
@@ -161,12 +143,12 @@ export function buildLandmarks(scene, w, B, col) {
 }
 
 const flags = [];
-function flag(grp, G, x, z, h, col) {
-  G.metal.add(new THREE.CylinderGeometry(0.07, 0.11, h, 10), M(x, h / 2, z), hex(0xd8dade)); G.plain.box(x, 0, z, 2.6, 0.5, 2.6, 0.2, hex(0xd9d2c4)); col.post(x, z, 1.4, 1);
+export function flag(grp, G, x, z, h, col, { y0 = 0, s: k = 1 } = {}) { // y0: on a roof; s: a smaller flag
+  G.metal.add(new THREE.CylinderGeometry(0.07 * k, 0.11 * k, h, 10), M(x, y0 + h / 2, z), hex(0xd8dade)); if (!y0) { G.plain.box(x, 0, z, 2.6, 0.5, 2.6, 0.2, hex(0xd9d2c4)); col.post(x, z, 1.4, 1); }
   const g = new THREE.PlaneGeometry(3.6, 2.4, 18, 6), t = textTexture(384, 256, (c) => { c.fillStyle = '#ff9933'; c.fillRect(0, 0, 384, 86); c.fillStyle = '#ffffff'; c.fillRect(0, 85, 384, 86); c.fillStyle = '#138808'; c.fillRect(0, 171, 384, 86); c.strokeStyle = c.fillStyle = '#000080'; c.lineWidth = 5; c.beginPath(); c.arc(192, 128, 35, 0, 7); c.stroke(); for (let i = 0; i < 24; i++) { c.lineWidth = 1.6; c.beginPath(); c.moveTo(192, 128); c.lineTo(192 + Math.cos((i / 24) * TAU) * 34, 128 + Math.sin((i / 24) * TAU) * 34); c.stroke(); } });
   const m = new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 });
   m.onBeforeCompile = (s) => { s.uniforms.uTime = U.time; s.uniforms.uWind = U.wind; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat q=uv.x, ws=length(uWind), lift=smoothstep(.4,5.,ws); transformed.z+=sin(q*7.-uTime*(2.+ws*.9))*(.08+.22*lift)*q; transformed.y+=sin(q*4.-uTime*(1.5+ws*.6))*.09*q-q*q*mix(2.1,.2,lift); transformed.x-=q*q*mix(1.1,.05,lift);'); };
-  const o = new THREE.Mesh(g, m); o.position.set(x + 1.85, h - 1.3, z); o.castShadow = true; grp.add(o); flags.push(o);
+  const o = new THREE.Mesh(g, m); o.scale.setScalar(k); o.position.set(x + 1.85 * k, y0 + h - 1.3 * k, z); o.castShadow = true; grp.add(o); flags.push(o);
 }
 
 function heritage(G, x, z) { // cast-iron style lamp post

@@ -16,7 +16,7 @@ const STYLE = {
   coe: { t: 'coe', bay: 4, fh: 4.2, tint: ['#ffffff'], roof: 'parapet', trim: '#cdccc5', wall: '#b9bab6' },
   works: { t: 'works', bay: 4, fh: 6, tint: ['#ffffff'], roof: 'slab', trim: '#b9b09e' },
   library: { t: 'dept', bay: 4, fh: 4.2, tint: ['#ffffff'], roof: 'slab', trim: '#dcd7cb' },
-  prabha: { t: 'prabha', bay: 4, fh: 4.6, tint: ['#ffffff'], roof: 'slab', trim: '#eceae4' },
+  prabha: { t: 'prabha', bay: 4, fh: 3.2, tint: ['#ffffff'], roof: 'parapet', trim: '#eceae4' },
   vltc: { t: 'vltc', bay: 4, fh: 4.2, tint: ['#ffffff'], roof: 'parapet', trim: '#dcc9a8' },
   aurobindo: { t: 'aurobindo', bay: 4, fh: 3.3, tint: ['#ffffff'], roof: 'parapet', trim: '#b89f86' },
   peach: { t: 'peach', bay: 4, fh: 3.3, tint: ['#ffffff'], roof: 'parapet', trim: '#d9a88c' },

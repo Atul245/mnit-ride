@@ -2,6 +2,8 @@
 import { pts } from '../world/shared.js';
 
 const KC = { gate: '#0d2a66', admin: '#0d2a66', academic: '#1d4da8', dept: '#1d4da8', hostel: '#137a6b', food: '#d2601f', sport: '#1f8fa8', green: '#4d8a3c', service: '#5b4a8a', landmark: '#b0342a' };
+// A yellow circle with a small arrow: a ground where you can play.
+const playMark = (g, x, y, r) => { g.fillStyle = '#f6c928'; g.strokeStyle = '#0d2a66'; g.lineWidth = r * 0.28; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#0d2a66'; g.beginPath(); g.moveTo(x - r * 0.3, y - r * 0.46); g.lineTo(x + r * 0.52, y); g.lineTo(x - r * 0.3, y + r * 0.46); g.closePath(); g.fill(); };
 export const KINDS = { all: 'All', hostel: 'Hostels', dept: 'Departments', academic: 'Lecture halls & library', food: 'Food', sport: 'Sports', gate: 'Gates', green: 'Gardens', service: 'Services', admin: 'Offices', landmark: 'Landmarks' };
 
 export class CampusMap {
@@ -33,12 +35,13 @@ export class CampusMap {
     if (from[e] < 0) return [a, b]; const P = [b]; for (let u = from[e]; u !== s && u >= 0; u = from[u]) P.push([(u % W) + x0, Math.floor(u / W) + z0]); P.push(a); P.reverse(); const o = [a]; for (let i = 0; i < P.length - 1; ) { let j = P.length - 1; while (j > i + 1 && !clear(P[i], P[j])) j--; o.push(P[j]); i = j; } return o;
   }
   // Square, north-up sheet that slides under a fixed arrow.
-  mini(c, p, yaw, route, places, visited, night, guards, parked, stands, marks) {
+  mini(c, p, yaw, route, places, visited, night, guards, parked, stands, marks, rings) {
     const g = c.getContext('2d'), S = c.width, r = S / 2, z = S / 210, k = this.ss; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dfe8ef'; g.fillRect(0, 0, S, S); g.save(); g.translate(r, r); g.scale(z, z); g.translate(-p.x, -p.z); g.drawImage(this.sheet, this.b[0], this.b[1], this.sheet.width / k, this.sheet.height / k);
     if (route) { g.strokeStyle = '#e2572b'; g.lineWidth = 5; g.lineJoin = g.lineCap = 'round'; g.beginPath(); route.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...q)); g.stroke(); }
     g.fillStyle = '#e2572b'; for (const q of guards || []) if (Math.abs(q.x - p.x) < 110 && Math.abs(q.z - p.z) < 110) g.fillRect(q.x - 1.3, q.z - 1.3, 2.6, 2.6);
     for (const q of places) { if (Math.abs(q.x - p.x) > 112 || Math.abs(q.z - p.z) > 112) continue; g.fillStyle = visited.has(q.id) ? '#f6c928' : '#fff'; g.strokeStyle = '#0d2a66'; g.lineWidth = 1.5; g.beginPath(); g.arc(q.x, q.z, 3.4, 0, 7); g.fill(); g.stroke(); }
     for (const q of stands || []) if (Math.abs(q.x - p.x) < 112 && Math.abs(q.z - p.z) < 112) bikeMark(g, q.x, q.z, 4.6, '#fff');
+    for (const q of rings || []) if (Math.abs(q.x - p.x) < 112 && Math.abs(q.z - p.z) < 112) playMark(g, q.x, q.z, 5.4);
     for (const q of marks || []) { const m = 97, dx = q.x - p.x, dz = q.z - p.z, k = Math.min(1, m / Math.max(Math.abs(dx), Math.abs(dz), 1)); g.fillStyle = '#e2572b'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(p.x + dx * k, p.z + dz * k, 5.4, 0, 7); g.fill(); g.stroke(); }
     if (parked) { const m = 98, dx = parked.x - p.x, dz = parked.z - p.z, q = Math.min(1, m / Math.max(Math.abs(dx), Math.abs(dz), 1)); bikeMark(g, p.x + dx * q, p.z + dz * q, 6.5); }
     g.restore(); if (night > 0.6) { g.fillStyle = 'rgba(8,18,48,.42)'; g.fillRect(0, 0, S, S); }
@@ -55,6 +58,7 @@ export class CampusMap {
     const list = [...st.places].sort((a, b) => (b.id === st.sel ? 9 : b.c) - (a.id === st.sel ? 9 : a.c)); for (const q of list) { const [x, y] = P(q.x, q.z), sel = q.id === st.sel; g.fillStyle = st.visited.has(q.id) || sel ? KC[q.k] : '#ffffff'; g.strokeStyle = KC[q.k]; g.lineWidth = 2.2 * d; g.beginPath(); g.arc(x, y, (sel ? 8 : 5) * d, 0, 7); g.fill(); g.stroke(); }
     for (const q of list) { const [x, y] = P(q.x, q.z), sel = q.id === st.sel, f = (sel ? 15 : 12.5) * d; g.font = `${sel ? 700 : 600} ${f}px Hind, Arial, sans-serif`; const w = g.measureText(q.l).width, opts = [[x + 9 * d, y], [x - 9 * d - w, y], [x - w / 2, y - 14 * d], [x - w / 2, y + 15 * d]]; for (const [a, b] of opts) { const r = [a - 2, b - f * 0.55, a + w + 2, b + f * 0.55]; if (!sel && (a < 0 || used.some((u) => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]))) continue; used.push(r); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.6 * d; g.strokeText(q.l, a, b); g.fillStyle = '#10203f'; g.fillText(q.l, a, b); break; } }
     if (v.s > 0.55 * d) for (const q of st.stands || []) bikeMark(g, ...P(q.x, q.z), 8 * d, '#fff');
+    for (const q of st.rings || []) playMark(g, ...P(q.x, q.z), 9 * d);
     for (const q of st.marks || []) { const [a, b] = P(q.x, q.z); g.fillStyle = '#e2572b'; g.strokeStyle = '#fff'; g.lineWidth = 3 * d; g.beginPath(); g.arc(a, b, 9 * d, 0, 7); g.fill(); g.stroke(); }
     if (st.parked) { const [a, b] = P(st.parked.x, st.parked.z); bikeMark(g, a, b, 12 * d); const f = 13 * d; g.font = `700 ${f}px Hind, Arial, sans-serif`; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.6 * d; g.strokeText('My cycle', a + 16 * d, b); g.fillStyle = '#10203f'; g.fillText('My cycle', a + 16 * d, b); }
     const [x, y] = P(st.p.x, st.p.z); g.save(); g.translate(x, y); g.rotate(-st.yaw); g.fillStyle = '#e2572b'; g.strokeStyle = '#fff'; g.lineWidth = 2.4 * d; g.beginPath(); g.moveTo(0, -13 * d); g.lineTo(9 * d, 10 * d); g.lineTo(0, 5 * d); g.lineTo(-9 * d, 10 * d); g.closePath(); g.fill(); g.stroke(); g.restore();

@@ -134,11 +134,15 @@ def d_dept(k):                                   # stone panels in a pale concre
     else: k.win(.55,1.02,3.45,2.72,nx=4,ny=2,bars=k.row==0,fr=(120,124,122)); k.chajja(.32,2.86,3.68,(206,200,188))
     if k.r.random()<.35 and k.row: k.ac(k.r.uniform(.6,2.4),.32)
 facade('dept',4,3.7,tex('rubble',1.0),d_dept,21)
-def d_prabha(k):                                 # white panels with salmon bays and tall blue glazing
-    pink=k.col in(1,); c=(222,152,130) if pink else (236,234,228); k.rect(0,0,4,4.6,c,128,.0,.8); k.rect(0,4.1,4,4.6,(240,238,233),180,0,.8); k.rect(0,0,4,.2,(120,124,130),150,0,.8)
-    for x in(.35,1.55,2.75): k.win(x,1.0,x+.92,3.6,nx=1,ny=3,fr=(232,232,228),glass=(54,84,112)); k.rect(x-.13,.9,x-.05,3.8,(244,242,238),215,0,.8); k.rect(x+.97,.9,x+1.05,3.8,(244,242,238),215,0,.8)
-    k.chajja(.2,3.8,3.8,(242,240,236),.12,.4)
-facade('prabha',4,4.6,flat_(236,234,228),d_prabha,22,.35)
+def d_prabha(k):                                 # white walls, teal windows in pairs, thin terracotta fins (visitor photos, 2017 to 2023)
+    W=(238,235,226); T=(196,104,78); k.rect(0,0,4,3.2,W,128,.0,.8); k.rect(0,2.98,4,3.2,(226,222,212),140,0,.8)
+    lo,hi=[(.35,1.75),(.6,1.95),(.75,2.75),(.75,2.75)][k.row]
+    for i,x in enumerate((.28,1.22,2.28,3.22)):
+        if k.row==0 and i%2: k.rect(x-.05,lo-.05,x+.55,hi+.05,(214,210,200),120,0,.7); k.win(x+.02,lo,x+.46,hi,nx=1,ny=2,fr=(236,236,230),glass=(38,96,104),sill=False); continue
+        k.win(x,lo,x+.62,hi,nx=1,ny=2,fr=(238,238,232),glass=(40,104,112),sill=True)
+    for x in (.04,1.02,2.04,3.02): k.rect(x,0,x+.07,3.2,T,206,0,.8); k.rect(x+.07,0,x+.12,3.2,(206,202,192),150,0,.8)
+    k.chajja(.2,hi+.14,3.8,(244,241,232),.1,.3)
+facade('prabha',4,3.2,flat_(238,235,226),d_prabha,22,.3)
 def d_vltc(k):                                   # deep red brick with cream bands
     k.rect(0,3.62,4,4.2,(222,206,180),190,0,.85); k.rect(0,0,4,.12,(214,198,172),170,0,.85)
     if k.row==0 and k.col==2: k.door(.7,3.3,2.7,(48,62,70),True); k.win(.7,2.85,3.3,3.4,nx=4,ny=1,sill=False,fr=(226,216,198))

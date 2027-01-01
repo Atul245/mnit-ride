@@ -31,6 +31,8 @@ Every game shows its own buttons on the screen. On a computer you can click them
 
 Everything is under **Play**, and also appears as a yellow button when you walk up to it.
 
+**Yellow circles.** Each ground with a game has a glowing yellow circle just inside its entrance: football, cricket, tennis, volleyball, kabaddi and both basketball grounds. Walk or ride into it and a card opens with the games of that ground. It opens once each time you come in. The circles are also on the small map and the big map, and they are hidden during stories and jobs.
+
 - **Story, The Samosa Cup:** six chapters. Nupur phones, a match has to be won, and the loser buys samosas. It takes you through the new games.
 - **Story, One Last Week:** eight chapters with Atul, Nupur, Ritu, Mini, Ujjwal and Sudip. You play Atul or Nupur; the other one is your best friend, who leaves on Sunday. Progress is saved in the browser.
 - **Story, The Back Seat:** three chapters. Nupur waits at the Vinodini gate and sits behind Atul on the same cycle. You choose where to go: round the campus, Spice Square, the bench on the lawn, or the table by the fountain. You are always Atul in this one.
@@ -100,7 +102,9 @@ Edit the data, then run the script. You need Python 3 with `shapely`, `numpy`, `
 | Spice Square and its garden | `src/world/spice.js` | nothing |
 | Cricket steps and pavilion | `src/world/grounds.js` | nothing |
 | VLTC entrance hall, courtyard and the way through | `src/world/vltc.js`; the rooms are cut out of the building's outline by `carve` in `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` if you change `carve` |
+| Prabha Bhawan: front, porch, inner court, side steps, fountain, parking sheds | `src/world/prabha.js`; its outline is `PRABHA` in `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` if you change the outline |
 | Open Air Theatre | `src/world/oat.js` | nothing |
+| The yellow circles that open the games | `RINGS` in `src/play/play.js` | nothing |
 | Piya Milan Chowk, the shopping centre, its fountain and tables | `src/world/shops.js` | nothing |
 | Gate, Pratap Sthal, Chandrashekhar towers, court nets | `src/world/landmarks.js` | nothing |
 
@@ -121,6 +125,7 @@ OpenStreetMap was traced from older pictures and sits about 4 to 9 m off the 202
 - Piya Milan Chowk. The shopping centre follows photographs from 2020 to 2022 and the 2026 satellite picture. The mast on the roundabout is drawn from its shadow, so its height and top are guesses. Which shops are open today is not known.
 - Campus boundary. The west wall along JLN Marg is mapped. The rest was read from the 2026 satellite picture: it runs along the edge of Sansthan Path, Calgiri Marg and the houses in the south. The wall's look is a guess, and so are the shut gates at the old entrance and on the Agra Road side.
 - VLTC. The entrance hall follows visitor photos of 2018 and 2022, a 360° picture of 2019 and MNIT's film of October 2020; the courtyard and the red path follow the 2026 satellite picture. Three things are simplified: the courtyard is at the same level as the hall (on campus it looks one floor lower), two glass doors in the back wall lead straight out to it, and the passage to the south side is straight and flat. Heights and the inside of the passage are estimates.
+- Prabha Bhawan. The front, porch, side steps, fountain and inner court follow visitor photos from 2016 to 2023, and the outline, court and solar parking sheds follow the 2026 satellite picture. The size was worked out from one photo and the satellite picture, so heights may be about a metre off. The south corner is a mirror image of the north one, the back and side walls are a repeated pattern, the boards in the passage are empty, and the small porch on the north side is a guess. Only the porch, the passage and the inner court can be entered.
 - Open Air Theatre. The stage, the back wall with three openings and the steel roof follow visitor photos of 2022. The red steps and the small round stage behind the wall are from a photo of January 2020, before the roof was built, so they may look different now.
 - Staff gate. The satellite picture shows two white posts in the driveway. The gate stands back from Sansthan Path so that nothing touches the road; its look is a guess.
 - Football ground. The green wire fence on a low stone base is from a visitor photo of January 2026. The photo shows one side only; the ride has the same fence all round. The gate's place is a guess.

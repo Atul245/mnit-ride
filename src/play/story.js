@@ -168,7 +168,7 @@ export const SEATS = { lawn: { bench: [-446, 28, 166] }, spice: { bench: [150, 1
 // What to photograph with the phone: the place to go to, the middle of the picture, how far away you may stand, and about how big it is.
 export const PHOTOS = {
   pratap: { n: 'the helicopter', at: 'pratap', x: -212, y: 3.6, z: 79, r: 44, s: 6 }, shops: { n: 'the fountain', at: 'shops', x: -95, y: 1.6, z: -211.5, r: 30, s: 3.4 }, vltc: { n: 'VLTC', at: 'vltc', x: 62, y: 6, z: -108, r: 75, s: 13 }, library: { n: 'the library', at: 'library', x: -509, y: 5, z: 62.5, r: 65, s: 11 },
-  prabha: { n: 'Prabha Bhawan', at: 'prabha', x: -362.8, y: 5.5, z: -157.7, r: 60, s: 10 }, spice: { n: 'Spice Square', at: 'spice', x: 123, y: 2.4, z: 165, r: 45, s: 7 }, h16: { n: 'Chandrashekhar Hostel', at: 'h16', x: 716, y: 9, z: 12, r: 85, s: 15 }, oat: { n: 'the Open Air Theatre', at: 'oat', x: -176, y: 2.2, z: 82, r: 50, s: 8 },
+  prabha: { n: 'Prabha Bhawan', at: 'prabha', x: -316.5, y: 5.5, z: -152, r: 60, s: 10 }, spice: { n: 'Spice Square', at: 'spice', x: 123, y: 2.4, z: 165, r: 45, s: 7 }, h16: { n: 'Chandrashekhar Hostel', at: 'h16', x: 716, y: 9, z: 12, r: 85, s: 15 }, oat: { n: 'the Open Air Theatre', at: 'oat', x: -176, y: 2.2, z: 82, r: 50, s: 8 },
 };
 
 // Talk from the back seat: about places you pass, and about your riding. Each one is a small conversation.
