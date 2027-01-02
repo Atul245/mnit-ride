@@ -25,6 +25,8 @@ Ride a bicycle, walk, play and follow a story around a 3D model of the MNIT Jaip
 | Bell, camera, map | B, C, M | Bell, icons, small map |
 | Sky over Jaipur (information only) | T | Sky icon |
 
+**Energy.** Running and sprinting use up the yellow energy bar: a full bar is about 13 seconds of running or 20 seconds of sprinting on the cycle. It fills again with time, in about 15 seconds when you stand or roll and more slowly while you walk or pedal. When it is empty you have to wait until a quarter of it is back.
+
 Every game shows its own buttons on the screen. On a computer you can click them or use the keys written on them (arrows or A, D, W, S, and Space). On a phone, use the round stick and the big buttons.
 
 ## Things to do
@@ -38,6 +40,7 @@ Everything is under **Play**, and also appears as a yellow button when you walk 
 - **Story, The Back Seat:** three chapters. Nupur waits at the Vinodini gate and sits behind Atul on the same cycle. You choose where to go: round the campus, Spice Square, the bench on the lawn, or the table by the fountain. You are always Atul in this one.
 - **A ride together:** the same, without a story. Talk to your friend, or start it under Games and jobs. Stop to let your friend off.
 - **Games, on the campus courts and grounds, at any hour:** cricket (choose 6, 12, 18 or 30 balls), penalties, goalkeeper, volleyball, kabaddi, the 80 metre sprint, tennis and basketball. A card with the rules comes first.
+- **Steal the cycle (hard):** take a locked red cycle out of the walled yard of Hostels 6 and 9 and ride it to Ujjwal at Spice Square. Seven guards and five students are around. The coloured area in front of a person is exactly what that person can see. If the notice bar fills they shout, run after you and can catch you, and once you have the cycle a guard follows on a motorbike. The cycle stands in one of three places, chosen anew each time. Start it from Play, or from the yellow MISSION circle on the road east of the hostels. People, beats and the story are made up.
 - **Jobs:** a cycle race with Ujjwal, a photo walk with the phone camera, and a parcel run from the Main Gate to four hostels.
 - **Cycle stands:** 24 blue stands. Walk up to any cycle and press F. Get off beside an empty rack to leave one there.
 - **Points:** for chapters, games, jobs and each new place found.
@@ -105,6 +108,8 @@ Edit the data, then run the script. You need Python 3 with `shapely`, `numpy`, `
 | Prabha Bhawan: front, porch, inner court, side steps, fountain, parking sheds | `src/world/prabha.js`; its outline is `PRABHA` in `tools/make_corrections.py` | `python tools/make_corrections.py`, then `npm run world` if you change the outline |
 | Open Air Theatre | `src/world/oat.js` | nothing |
 | The yellow circles that open the games | `RINGS` in `src/play/play.js` | nothing |
+| The mission at Hostels 6 and 9: who stands or walks where, how far they see, how fast they run, where the cycles are | `CREW`, `RACKS` and `reach` in `src/play/heist.js`; the talks are `JOBS.heist` in `src/play/story.js` | nothing |
+| How long you can sprint and how fast energy comes back | `STAMINA` in `src/actors/player.js` | nothing |
 | Piya Milan Chowk, the shopping centre, its fountain and tables | `src/world/shops.js` | nothing |
 | Gate, Pratap Sthal, Chandrashekhar towers, court nets | `src/world/landmarks.js` | nothing |
 

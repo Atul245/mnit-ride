@@ -52,6 +52,6 @@ export class Cast {
   // One of the two best friends is the player; the other becomes the friend.
   choose(me) { this.me = me; this.fr = me === 'atul' ? 'nupur' : 'atul'; for (const k of ['atul', 'nupur']) { const a = this.a[k], own = k === me; a.r.root.visible = own; a.r.bag.visible = a.r.carryBag = own; if (a.r.lamp) a.r.lamp.visible = own; a.tag.visible = false; a.busy = false; if (own) { a.mode = 'off'; a.want = null; } else a.r.setView(false); } return this.a[me].r; }
   get(k) { return this.a[k === 'fr' ? this.fr : k === 'me' ? this.me : k]; }
-  name(k) { return k === 'dl' ? 'Delivery rider' : WHO[k === 'fr' ? this.fr : k === 'me' ? this.me : k].n; }
+  name(k) { return k === 'dl' ? 'Delivery rider' : (WHO[k === 'fr' ? this.fr : k === 'me' ? this.me : k] || { n: k }).n; } // others, such as Guard, go by what they are
   update(dt, P, tags) { const T = this.trail, l = T[T.length - 1]; if (!l || Math.hypot(P.pos.x - l[0], P.pos.z - l[1]) > 0.5) { if (l && Math.hypot(P.pos.x - l[0], P.pos.z - l[1]) > 12) T.length = 0; T.push([P.pos.x, P.pos.z, P.yaw]); if (T.length > 420) T.shift(); } for (const [k, a] of Object.entries(this.a)) if (k !== this.me) a.update(dt, P, tags); }
 }

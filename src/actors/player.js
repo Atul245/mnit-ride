@@ -7,10 +7,13 @@ import { SPEC, G, JUMP, jumpSpeed, airDensity, body, speed, stepBike, stepWalk, 
 const PAD = { Numpad8: 'ArrowUp', Numpad2: 'ArrowDown', Numpad5: 'ArrowDown', Numpad4: 'ArrowLeft', Numpad6: 'ArrowRight' };
 export const CAMS = ['Follow', 'First person', 'Free'];
 const LIM = [-1075, -1055, 1760, 1025], wrap = (a) => ((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI, WALK = 1.75, RUN = 5.2;
+// Energy, 0 to 1. A full bar is 13 seconds of running or 20 seconds of sprinting on the cycle; it comes back with time,
+// faster when you stand or roll. Once it is empty you must get a quarter of it back before you can sprint again.
+const STAMINA = { foot: 1 / 13, bike: 1 / 20, rest: 1 / 15, move: 1 / 24, again: 0.25 };
 
 export class Player {
   constructor(scene, camera, col, soft, ground, platforms, rider) {
-    Object.assign(this, { camera, col, decks: ground.decks, humps: ground.humps, platforms, scene }); this.rider = rider; this.b = body(); this.pos = new THREE.Vector3(); this.v = 0; this.pitch = 0; this.bike = true; this.cam = 0; this.lx = 0; this.ly = 0; this.dist = 1; this.parked = null; this.held = new Set(); this.touch = { x: 0, y: 0, pedal: 0, brake: 0, run: 0, walk: 0 }; this.enabled = false; this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.snap = true; this.idle = 0; this.on = {}; this.acc = 0; this.pedal = 0; this.shake = 0;
+    Object.assign(this, { camera, col, decks: ground.decks, humps: ground.humps, platforms, scene }); this.rider = rider; this.b = body(); this.pos = new THREE.Vector3(); this.v = 0; this.pitch = 0; this.bike = true; this.cam = 0; this.lx = 0; this.ly = 0; this.dist = 1; this.parked = null; this.held = new Set(); this.touch = { x: 0, y: 0, pedal: 0, brake: 0, run: 0, walk: 0 }; this.enabled = false; this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.snap = true; this.idle = 0; this.on = {}; this.acc = 0; this.pedal = 0; this.shake = 0; this.energy = 1; this.tired = false;
     this.hg = new Map(); this.humps.forEach((h) => { const k = `${Math.floor(h[0] / 12)},${Math.floor(h[1] / 12)}`; (this.hg.get(k) || this.hg.set(k, []).get(k)).push(h); });
     this.env = { height: (x, z, y) => this.wheels(x, z, y), grad: (x, z, y) => this.grad(x, z, y), soft, wet: 0, rho: airDensity(25), wind: { x: 0, z: 0 }, collide: (b) => this.collide(b), up: () => this.on.up?.() };
     this.decks.forEach((d) => { for (let i = 1; i < d.l.length; i++) { const [ax, az] = d.l[i - 1], [bx, bz] = d.l[i], L = Math.hypot(bx - ax, bz - az), h = (deckHeight(az) + deckHeight(bz)) / 2; if (h < 0.3) continue; for (const s of [-1, 1]) { if (d.skip[s < 0 ? 0 : 1][i]) continue; const nx = (-(bz - az) / L) * (d.w / 2) * s, nz = ((bx - ax) / L) * (d.w / 2) * s; col.seg(ax + nx, az + nz, bx + nx, bz + nz, h + 0.8, h < 2.6 ? -9 : h - 1.1); } if (h > 3.4 && i % 4 === 0) col.post(ax, az, 1.2, h - 1.3); } });
@@ -56,14 +59,16 @@ const C = Math.cos(b.yaw), S = Math.sin(b.yaw), at = (a, d) => [b.x + a * C + d 
   // The closest cycle to ride: the one you left, or any in a public stand.
   nearCycle() { const b = this.b, own = this.parked && { ...this.parked, d: Math.hypot(this.parked.x - b.x, this.parked.z - b.z) }, st = this.stands?.nearest(b); return own && (!st || own.d < st.d + (own.d < 2.3 ? 0.4 : 60)) ? own : st; }
   takeCycle(q) { if (this.slot && this.parked) this.stands.put(this.slot, this.rider.rgb); this.slot = q; this.stands.take(q); this.rider.setPaint(q.rgb); this.on.took?.(q.s); }
+  // Get on a cycle that was not parked by you, standing at (x, z).
+  mount(x, z, yaw, rgb) { const b = this.b; b.x = x; b.z = z; b.y = this.floor(x, z, 0.5); b.yaw = yaw; b.vx = b.vz = b.steer = b.lean = b.leanV = 0; this.parked = this.slot = null; if (this.ghost) this.ghost.visible = false; this.rider.setPaint(rgb); this.bike = b.bike = true; this.lx = 0; this.on.mode?.(true); }
   get away() { return this.nearCycle()?.d ?? 1e4; }
   jump() { const b = this.b; if (b.air || b.fall) return; b.vy = jumpSpeed(this.bike ? JUMP.bike : JUMP.foot); b.y += 0.013; b.air = 1e-3; this.on.jump?.(); }
   sync() { const b = this.b; this.pos.set(b.x, b.y, b.z); this.v = this.bike ? speed(b) : Math.hypot(b.vx, b.vz); U.player.value.copy(this.pos); }
   update(dt, w, life) {
-    const h = this.held, T = this.touch, k = (...a) => a.some((q) => h.has(q)), b = this.b, E = this.env; let f = 0, s = 0, br = 0; if (this.enabled) { f = (k('KeyW', 'ArrowUp') ? 1 : 0) + T.pedal + Math.max(0, T.walk); br = (k('KeyS', 'ArrowDown') ? 1 : 0) + T.brake + Math.max(0, -T.walk); s = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0) - T.x; } f = clamp(f, 0, 1); br = clamp(br, 0, 1); s = clamp(s, -1, 1); const run = this.enabled && (k('ShiftLeft', 'ShiftRight') || T.run > 0);
+    const h = this.held, T = this.touch, k = (...a) => a.some((q) => h.has(q)), b = this.b, E = this.env; let f = 0, s = 0, br = 0; if (this.enabled) { f = (k('KeyW', 'ArrowUp') ? 1 : 0) + T.pedal + Math.max(0, T.walk); br = (k('KeyS', 'ArrowDown') ? 1 : 0) + T.brake + Math.max(0, -T.walk); s = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0) - T.x; } f = clamp(f, 0, 1); br = clamp(br, 0, 1); s = clamp(s, -1, 1); const run = this.effort(dt, this.enabled && (k('ShiftLeft', 'ShiftRight') || T.run > 0), this.bike ? f > 0.05 && !b.fall : Math.hypot(s, f - br) > 0.05);
     E.wet = U.wet.value; E.rho = airDensity(w?.temp ?? 25); { const q = this.gust(w); E.wind.x = U.wind.value.x * q; E.wind.z = U.wind.value.y * q; } b.hit = 0; b.land = 0; const fell0 = b.fall; let ui;
     if (this.bike) ui = { pedal: b.fall ? 0 : f, sprint: run, brake: br, steer: s }; else { const jx = -s, jz = f - br, m = Math.min(1, Math.hypot(jx, jz)); ui = { dx: 0, dz: 0, v: m * (run ? RUN : WALK) }; if (m > 0.05) { const a = (this.camYaw ?? b.yaw) - Math.atan2(jx, jz), d = wrap(a - b.yaw), t = d * (1 - Math.exp(-dt * 10)); b.yaw += t; this.lx -= t; ui.dx = -Math.sin(b.yaw); ui.dz = -Math.cos(b.yaw); } }
-    this.acc = Math.min(0.1, this.acc + dt); while (this.acc >= SPEC.step) { this.acc -= SPEC.step; if (this.bike) stepBike(b, SPEC.step, ui, E); else stepWalk(b, SPEC.step, ui, E); }
+    b.legs = 1; /* the bar on the screen is the only limit */ this.acc = Math.min(0.1, this.acc + dt); while (this.acc >= SPEC.step) { this.acc -= SPEC.step; if (this.bike) stepBike(b, SPEC.step, ui, E); else stepWalk(b, SPEC.step, ui, E); }
     // people and vehicles
     const c = life?.touch(b, b.y, this.bike ? 0.42 : 0.28); if (c) { const hit = exchange(b, this.bike ? SPEC.m : 66, c, c.kind === 'ped' ? 0.05 : 0.2); if (hit > 0.4) { this.on.crash?.(hit, c.kind); if (c.kick) c.kick(c.dv[0], c.dv[1]); if (this.bike && hit > (c.kind === 'ped' ? 4.5 : c.kind === 'dog' ? 7.5 : 4)) topple(b, 1); } }
     if (b.hit > 1.2 && !c) this.on.crash?.(b.hit, 'wall'); if (b.land > 1.6) { this.on.land?.(b.land); this.shake = Math.min(0.06, b.land * 0.008); } if (!fell0 && b.fall) this.on.fall?.(b.crash);
@@ -71,6 +76,10 @@ const C = Math.cos(b.yaw), S = Math.sin(b.yaw), at = (a, d) => [b.x + a * C + d 
     const g = this.grad(b.x, b.z, b.y), sl = -(g[0] * Math.sin(b.yaw) + g[1] * Math.cos(b.yaw)), tp = this.bike ? Math.atan2((this.hf || 0) - (this.hr || 0), 1.04) : 0; this.slope = sl; this.pitch = lerp(this.pitch, b.air ? 0.06 : clamp(tp, -0.6, 0.6), 1 - Math.exp(-dt * 18));
     const r = this.rider, rough = b.soft && this.bike && !b.air ? Math.sin(b.odo * 7.3) * Math.min(1, Math.abs(this.v) / 5) * 0.012 : 0, tilt = this.bike ? b.lean + r.foot * 0.09 : 0; r.root.position.set(b.x, b.y + (this.bike ? b.sus * 0.6 : 0) + rough + (b.fall ? 0.12 * Math.min(1, b.fall * 5) : 0), b.z); r.root.rotation.set(this.bike ? this.pitch : 0, b.yaw, tilt, 'YXZ');
     r.pose(dt, { bike: this.bike, speed: this.v, steer: b.steer, pedal: this.pedal, sprint: run, air: b.air ? 1 : 0, fall: b.fall, skid: b.skid && ui.brake > 0.5, tilt, clip: this.bike || this.v > 0.3 || this.handy ? null : this.clip, move: !this.bike && this.handy ? [this.handy, (U.time.value * 6) / 48] : null, lookX: clamp(this.lx, -1, 1) * (this.cam === 2 ? 0 : 1), lookY: clamp(this.ly, -0.5, 0.5) * (this.cam === 2 ? 0 : 1) }); this.camera_(dt);
+  }
+  // Spends energy on a sprint and gives it back at rest. Returns whether you are sprinting now.
+  effort(dt, want, moving) {
+    const S = STAMINA, go = want && moving && !this.tired && this.energy > 0; this.energy = clamp(this.energy + (go ? -(this.bike ? S.bike : S.foot) : moving ? S.move : S.rest) * dt, 0, 1); if (go && this.energy <= 0) { this.tired = true; this.on.tired?.(); } else if (this.tired && this.energy >= S.again) { this.tired = false; this.on.rested?.(); } return go;
   }
   gust(w) { const t = U.time.value, k = w && w.wind > 0.3 ? clamp(w.gust / w.wind, 1, 3) : 1; return 0.75 + (k - 0.75) * Math.max(0, 0.5 + 0.3 * Math.sin(t * 0.31) + 0.25 * Math.sin(t * 0.83 + 2) + 0.15 * Math.sin(t * 1.9)) ** 2; }
   camera_(dt) {

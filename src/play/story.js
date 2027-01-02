@@ -201,5 +201,8 @@ export const CHAT = {
 // Small jobs that can be repeated.
 export const JOBS = {
   race: { t: 'Cycle race with Ujjwal', d: 'First to the finish wins.', foe: 'ujjwal', to: [['auro', 'the Aurobindo gate'], ['maingate', 'the Main Gate'], ['library', 'the library'], ['guest', 'the guest house']] },
+  heist: { t: 'Steal the cycle', d: 'Hard. Take a locked cycle out of Hostels 6 and 9. Guards and students can see you, chase you and catch you.', pts: 300,
+    call: [['ujjwal', '{me}, I have a dare for you.'], ['me', 'Not again. What is it?'], ['ujjwal', 'There is a red cycle inside Hostels 6 and 9. Bring it to me at Spice Square.'], ['me', 'Steal a cycle? The guards will catch me!'], ['ujjwal', 'Students too, if they see you. So stay behind them, and save your energy for running.'], ['me', 'You owe me a big lunch for this.']],
+    end: [['ujjwal', 'You really did it!'], ['me', 'My legs are shaking. Whose cycle is this?'], ['ujjwal', 'Mine. I lost the key last week.'], ['me', 'What? You could have told me!'], ['ujjwal', 'Then you would not have been so fast.'], ['me', 'Lunch. Right now.']] },
   parcel: { t: 'Parcel run', d: 'Take four parcels from the Main Gate to four hostels before the time is up.', from: 'maingate', n: 4 },
 };
