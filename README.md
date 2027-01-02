@@ -82,6 +82,8 @@ Phone quality has only the dust and the leaves, to stay fast. If the frame rate 
 
 `src/actors/physics.js` has no graphics in it, so it can be tested: `npm test` compares it with textbook answers (terminal speed, braking distance, coasting, slope, lean angle, jump height, bounce, momentum). Pickup and brakes are set stronger than on a real cycle because that is more fun to ride: 0 to 20 km/h takes under 2 seconds. The numbers are in `SPEC` at the top of the file.
 
+Raised floors (stages, steps, platforms) are solid from the side: anything higher than 35 cm cannot be walked or ridden into, only stepped onto from a stair or ramp. This is `sides` in `src/actors/player.js`.
+
 ## Change the campus
 
 Edit the data, then run the script. You need Python 3 with `shapely`, `numpy`, `scipy` and `pillow`.

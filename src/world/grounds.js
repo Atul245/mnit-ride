@@ -23,6 +23,7 @@ export function buildGrounds(scene, LM, col) {
   // ---------- pavilion ----------
   { const f = mid, solid = (a0, a1, b0, b1, h) => { const q = [f.p(a0, b0), f.p(a1, b0), f.p(a1, b1), f.p(a0, b1)]; q.forEach((p, i) => col.seg(...p, ...q[(i + 1) % 4], h)); };
     bx(S, f, 7.2, 0, 3.3, 12.6, 3.2, 6.2, W1); bx(P, f, 7.2, 3.2, 3.4, 13.4, 0.22, 7.2, hex(0xb4afa4), 2); bx(P, f, 11.4, 0, 6.5, 4.2, 3.1, 0.24, WHITE, 2); bx(P, f, 11.6, 0, 6.64, 1.0, 2.1, 0.06, hex(0x7a8791), 2); solid(0.9, 13.5, 0.2, 6.6, 3.3);
+    bx(S, f, 0.35, 0, 3.3, 1.3, 2.75, 6.2, [0.95, 0.94, 0.92]); bx(P, f, 0.35, 2.75, 3.3, 1.36, 0.09, 6.3, CONC, 2); solid(-0.3, 1, 0.2, 6.4, 2.75); // closes the narrow slot between the steps and the pavilion
     // the white cabin that carries the name of the ground
     bx(P, f, 5.1, 0, 9.3, 9.2, 3.25, 5.2, WHITE, 2.2); bx(P, f, 5.1, 3.25, 9.3, 9.5, 0.12, 5.5, hex(0xcfd0cc), 2); bx(P, f, 5.1, 0, 9.3, 9.24, 0.22, 5.24, hex(0xa7a59d), 2); solid(0.5, 9.7, 6.7, 11.9, 3.4);
     for (let i = 0; i < 9; i++) { bx(P, f, 0.9 + i * 1.05, 0.22, 11.93, 0.035, 3, 0.03, hex(0xd2d3cf), 2); }
